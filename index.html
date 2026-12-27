@@ -1,0 +1,1211 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Desk Tycoon</title>
+<meta name="claude:search" content="Jeu de simulation de salle de marché en français, façon terminal financier sombre. Le joueur gère 10 000 € de capital fictif, ouvre des positions LONG ou SHORT avec levier sur trois actifs inventés, réagit aux news, surveille son risque de margin call et achète des upgrades pour son desk. Trading game, tycoon, simulateur de trading.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0B0E14">
+<style>
+/* ============================================================
+   1. THÈME
+   ============================================================ */
+:root {
+  color-scheme: dark;
+  --bg: #0B0E14; --panel: #121721; --raised: #1A2130; --line: #1F2937; --line-strong: #334155;
+  --ink: #E5E9F0; --muted: #93A0B4;
+  --up: #10B981; --down: #EF4444; --warn: #F59E0B; --active: #3B82F6; --active-ink: #7DB0FF;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+* { box-sizing: border-box; min-width: 0; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.4 var(--sans); overflow-x: clip; }
+h1, h2, p, dl, dd { margin: 0; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; background: var(--raised); border: 1px solid var(--line); border-radius: 4px; min-height: 34px; padding: 0 10px; touch-action: manipulation; }
+button:hover:not(:disabled) { border-color: var(--line-strong); }
+button:disabled { cursor: not-allowed; opacity: .45; }
+:focus-visible { outline: 2px solid var(--active); outline-offset: 1px; }
+input, select { background: var(--bg); border: 1px solid var(--line); border-radius: 4px; min-height: 34px; padding: 0 8px; }
+.num { font-family: var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.up { color: var(--up); } .down { color: var(--down); } .warn { color: var(--warn); } .muted { color: var(--muted); }
+[hidden] { display: none !important; }
+
+/* ============================================================
+   2. STRUCTURE
+   ============================================================ */
+.app { display: grid; gap: 8px; padding: 8px; grid-template-rows: auto auto auto minmax(0, 1fr); height: 100vh; height: 100dvh; min-height: 640px; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; display: flex; flex-direction: column; }
+.panel > header { display: flex; align-items: center; gap: 8px; padding: 0 12px; min-height: 40px; border-bottom: 1px solid var(--line); flex: none; }
+.panel h2 { font-size: 13px; font-weight: 600; }
+.body { padding: 12px; }
+
+/* Barre supérieure */
+.top { display: flex; align-items: center; gap: 8px 16px; flex-wrap: wrap; }
+.top h1 { font-size: 16px; font-weight: 700; letter-spacing: .02em; display: flex; align-items: center; gap: 8px; }
+.top h1 svg { width: 20px; height: 20px; }
+.clock { display: flex; gap: 10px; align-items: baseline; }
+.clock b { font-size: 16px; }
+.top > * { flex: none; }
+.top .grow { flex: 1; }
+.seg { display: flex; }
+.seg button { border-radius: 0; margin-left: -1px; flex: 1 0 auto; }
+.seg button:first-child { border-radius: 4px 0 0 4px; margin-left: 0; }
+.seg button:last-child { border-radius: 0 4px 4px 0; }
+.seg button[aria-pressed=true] { background: var(--active); border-color: var(--active); color: #04101f; font-weight: 700; position: relative; }
+#pause { min-width: 92px; }
+#pause.on { border-color: var(--warn); color: var(--warn); }
+
+/* Bandeau de news */
+.wire { display: flex; align-items: center; gap: 12px; padding: 0 12px; min-height: 40px; position: relative; overflow: hidden; }
+.wire.panel { flex-direction: row; }
+.wire .kind { font-weight: 700; color: var(--active-ink); flex: none; }
+.wire.alert .kind, .wire.alert #wireText { color: var(--warn); }
+#wireText.slide { animation: slide .35s ease-out; }
+#wireBar { position: absolute; left: 0; bottom: 0; height: 2px; width: 100%; background: var(--active); transform-origin: left; transform: scaleX(0); }
+@keyframes slide { from { transform: translateX(40px); opacity: 0; } }
+
+/* Statistiques */
+.kpis { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.kpis div { padding: 8px 12px; border-left: 1px solid var(--line); }
+.kpis div:first-child { border-left: 0; }
+.kpis dt { color: var(--muted); font-size: 12px; }
+.kpis dd { font-size: 17px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+.panel.kpis { display: grid; }
+
+/* Trois colonnes */
+.cols { display: grid; gap: 8px; grid-template-columns: 264px minmax(0, 1fr) 316px; min-height: 0; }
+.col { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+.col.right { overflow-y: auto; }
+.col.right > .panel { flex: none; }
+
+/* Actifs */
+.asset { display: grid; grid-template-columns: 1fr auto; gap: 1px 8px; width: 100%; text-align: left; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; padding: 9px 12px; box-shadow: inset 3px 0 transparent; }
+.asset:last-child { border-bottom: 0; }
+.asset:hover { background: var(--raised); }
+.asset[aria-pressed=true] { background: var(--raised); box-shadow: inset 3px 0 var(--active); }
+.asset b { font-size: 14px; }
+.asset small { font-size: 12px; color: var(--muted); }
+.asset .num { text-align: right; }
+.price { border-radius: 3px; padding: 0 3px; margin-right: -3px; }
+.flash-up { animation: fu .45s ease-out; } .flash-down { animation: fd .45s ease-out; }
+@keyframes fu { from { background: rgba(16,185,129,.5); } }
+@keyframes fd { from { background: rgba(239,68,68,.5); } }
+
+/* Fil d'actualités */
+.news { flex: 1; min-height: 120px; }
+.scroll { overflow-y: auto; flex: 1; }
+.item { padding: 9px 12px; border-bottom: 1px solid var(--line); }
+.item p { font-size: 13px; }
+.item .meta { display: flex; gap: 8px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
+.badge { border: 1px solid currentColor; border-radius: 3px; padding: 0 5px; font-size: 12px; white-space: nowrap; }
+.empty { padding: 20px 16px; color: var(--muted); text-align: center; max-width: 52ch; margin: auto; }
+
+/* Graphique */
+.chart { flex: 1.5; min-height: 240px; }
+.chart > header { flex-wrap: wrap; padding-block: 5px; gap: 4px 12px; }
+.chart h2 { font-size: 15px; }
+#cPrice { font-size: 18px; font-weight: 700; }
+.chart .grow { flex: 1; }
+.canvas { position: relative; flex: 1; min-height: 0; }
+.canvas canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: pan-y; }
+#ohlc { position: absolute; left: 10px; top: 6px; font-size: 12px; color: var(--muted); pointer-events: none; }
+.trend { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+.trend i { width: 72px; height: 6px; background: var(--line); border-radius: 3px; position: relative; }
+.trend i::before { content: ""; position: absolute; left: 50%; top: -2px; width: 1px; height: 10px; background: var(--muted); }
+.trend i::after { content: ""; position: absolute; top: 0; height: 6px; border-radius: 3px; background: var(--c, var(--up)); left: var(--l, 50%); width: var(--w, 0%); }
+
+/* Positions et historique */
+.book { flex: 1; min-height: 170px; }
+.tabs { gap: 0 !important; padding: 0 4px !important; }
+.tabs button { background: none; border: 0; border-bottom: 2px solid transparent; border-radius: 0; min-height: 40px; color: var(--muted); font-size: 13px; font-weight: 600; }
+.tabs button[aria-pressed=true] { color: var(--ink); border-color: var(--active); }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th { position: sticky; top: 0; background: var(--panel); color: var(--muted); font-weight: 500; font-size: 12px; text-align: right; padding: 7px 8px; z-index: 1; }
+td { text-align: right; padding: 4px 8px; border-top: 1px solid var(--line); }
+th:first-child, td:first-child { text-align: left; padding-left: 12px; }
+td button, td select { min-height: 28px; font-size: 13px; padding: 0 6px; }
+.log td:nth-child(2) { text-align: left; white-space: normal; }
+
+/* Ticket d'ordre */
+.field { margin-bottom: 11px; }
+.field > span, .field > label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+.row { display: flex; gap: 6px; } .row .seg { flex: 1; }
+#fixed { width: 100%; margin-top: 6px; }
+.field select { width: 100%; }
+.lines { font-size: 13px; margin-bottom: 10px; }
+.lines div { display: flex; justify-content: space-between; padding: 2px 0; }
+.lines dt { color: var(--muted); }
+.trade { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.trade button { min-height: 50px; border: 0; font-weight: 800; font-size: 16px; line-height: 1.15; transition: filter .1s, transform .08s; }
+.trade small { display: block; font-weight: 500; font-size: 12px; }
+.trade button:hover:not(:disabled) { filter: brightness(1.12); }
+.trade button:active:not(:disabled) { transform: scale(.98); }
+#long { background: var(--up); color: #03150e; } #short { background: var(--down); color: #1a0303; }
+#why { font-size: 12px; color: var(--warn); min-height: 17px; margin-top: 6px; }
+
+/* Risque */
+.gauge { height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; margin: 4px 0 10px; }
+.gauge i { display: block; height: 100%; width: 100%; transform-origin: left; transition: transform .2s, background-color .2s; background: var(--up); }
+.pair { display: flex; justify-content: space-between; font-size: 13px; }
+#riskState { margin-left: auto; font-size: 12px; }
+
+/* Upgrades */
+.upg { padding: 11px 12px; border-bottom: 1px solid var(--line); display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; align-items: center; }
+.upg:last-child { border-bottom: 0; }
+.upg b { font-size: 13px; } .upg p { font-size: 12px; color: var(--muted); }
+.upg button { grid-row: 1 / 3; grid-column: 2; min-width: 88px; }
+.upg button.can { border-color: var(--active); color: var(--active-ink); }
+.upg.owned button { color: var(--up); opacity: 1; background: none; border-color: transparent; }
+
+/* Toasts, alerte, dialogues */
+#toasts { position: fixed; right: 14px; bottom: 14px; display: grid; gap: 6px; width: min(330px, calc(100vw - 28px)); z-index: 20; pointer-events: none; }
+.toast { background: var(--raised); border: 1px solid var(--line-strong); border-radius: 6px; padding: 9px 12px; font-size: 13px; box-shadow: 0 6px 20px rgba(0,0,0,.45); animation: pop .2s ease-out; }
+.toast.good { border-color: var(--up); } .toast.bad { border-color: var(--down); } .toast.alert { border-color: var(--warn); }
+.toast.margin { background: #45131a; border-color: var(--down); }
+@keyframes pop { from { transform: translateY(10px); opacity: 0; } }
+#redAlert { position: fixed; inset: 0; z-index: 15; pointer-events: none; opacity: 0; box-shadow: inset 0 0 0 4px var(--down), inset 0 0 120px rgba(239,68,68,.6); }
+#redAlert.on { animation: alarm 2.4s ease-out; }
+@keyframes alarm { 0%, 30%, 60% { opacity: 1; } 15%, 45%, 100% { opacity: 0; } }
+dialog { background: var(--panel); color: var(--ink); border: 1px solid var(--line-strong); border-radius: 8px; padding: 20px; width: min(420px, calc(100vw - 32px)); }
+dialog::backdrop { background: rgba(4,6,10,.75); }
+dialog h2 { font-size: 18px; margin-bottom: 8px; }
+dialog p { color: var(--muted); margin-bottom: 16px; }
+dialog .row { justify-content: flex-end; }
+.danger { background: var(--down); color: #1a0303; font-weight: 700; border: 0; }
+
+/* ============================================================
+   3. RESPONSIVE
+   ============================================================ */
+@media (max-width: 1400px) {
+  .cols { grid-template-columns: 224px minmax(0, 1fr) 292px; }
+  .pos th, .pos td { padding-inline: 5px; }
+  .pos td { font-size: 12px; }
+}
+@media (max-width: 1250px) {
+  .app { height: auto; min-height: 0; grid-template-rows: none; grid-template-columns: minmax(0, 1fr); }
+  .cols { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  .col { display: contents; }
+  .market, .chart, .book { grid-column: 1 / -1; }
+  .market { order: 1; } .chart { order: 2; height: 380px; } .desk { order: 3; } .risk { order: 4; }
+  .book { order: 5; } .news { order: 6; grid-column: 1 / -1; }
+  .market > header { display: none; }
+  #assets { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .asset { border-bottom: 0; border-left: 1px solid var(--line); box-shadow: inset 0 3px transparent; }
+  .asset:first-child { border-left: 0; }
+  .asset[aria-pressed=true] { box-shadow: inset 0 3px var(--active); }
+  .scroll { max-height: 420px; }
+}
+@media (max-width: 720px) {
+  button, input, select { min-height: 42px; }
+  input, select { font-size: 16px; }
+  .cols { grid-template-columns: minmax(0, 1fr); }
+  .top h1 { flex: 1 0 auto; }
+  .top .grow { display: none; }
+  .top .row { flex: 1 1 100%; }
+  .top .row > * { flex: 1; }
+  .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+  .kpis div:nth-child(4) { border-left: 0; } .kpis div:nth-child(n+4) { border-top: 1px solid var(--line); }
+  .kpis div { padding: 6px 9px; } .kpis dd { font-size: 14px; }
+  .wire { flex-wrap: wrap; gap: 0 10px; padding-block: 7px; }
+  .asset { grid-template-columns: 1fr; padding: 8px 9px; }
+  .asset .num { text-align: left; } .asset small.name { display: none; }
+  .asset .price { justify-self: start; margin: 0 -3px; }
+  .chart { height: 350px; }
+  /* Le tableau devient une pile de fiches lisibles */
+  .pos thead { display: none; }
+  .pos tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 8px; padding: 10px 12px; border-top: 1px solid var(--line); }
+  .pos tbody, .pos { display: block; }
+  .pos td { border: 0; padding: 0 !important; text-align: left; }
+  .pos td::before { content: attr(data-l); display: block; font-size: 12px; color: var(--muted); font-family: var(--sans); }
+  .pos td:nth-child(7) { grid-column: span 2; }
+  .pos td:last-child { grid-column: 1 / -1; }
+  .pos td:last-child::before { display: none; }
+  .pos td button, .pos td select { width: 100%; min-height: 40px; }
+}
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <h1><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 3v14M10 1v16M16 5v13" stroke="#93A0B4"/><path fill="#EF4444" d="M2 6h4v7H2z"/><path fill="#10B981" d="M8 4h4v9H8zM14 8h4v6h-4z"/></svg>Desk Tycoon</h1>
+    <div class="clock"><span class="muted" id="day"></span><b class="num" id="time"></b></div>
+    <div class="grow"></div>
+    <div class="row speed">
+      <button id="pause" title="Barre d'espace"></button>
+      <div class="seg" id="speeds" role="group" aria-label="Vitesse"><button data-v="1">x1</button><button data-v="2">x2</button><button data-v="5">x5</button></div>
+    </div>
+    <div class="row"><button id="sound"></button><button id="reset">Réinitialiser</button></div>
+  </header>
+
+  <section class="wire panel" id="wire" aria-label="Dernière dépêche">
+    <span class="kind" id="wireKind">Dépêches</span><span id="wireText"></span><i id="wireBar"></i>
+  </section>
+
+  <dl class="kpis panel">
+    <div><dt>Equity totale</dt><dd class="num" id="kEquity"></dd></div>
+    <div><dt>Cash libre</dt><dd class="num" id="kCash"></dd></div>
+    <div><dt>PnL réalisé du jour</dt><dd class="num" id="kDay"></dd></div>
+    <div><dt>Meilleur trade</dt><dd class="num" id="kBest"></dd></div>
+    <div><dt>Pire trade</dt><dd class="num" id="kWorst"></dd></div>
+    <div><dt>Winrate</dt><dd class="num" id="kWin"></dd></div>
+  </dl>
+
+  <main class="cols">
+    <div class="col">
+      <section class="panel market"><header><h2>Marchés</h2></header><div id="assets"></div></section>
+      <section class="panel news"><header><h2>Fil d'actualités</h2></header><div class="scroll" id="news"></div></section>
+    </div>
+
+    <div class="col">
+      <section class="panel chart">
+        <header>
+          <h2 id="cName"></h2><span class="num" id="cPrice"></span><span class="num" id="cChange"></span>
+          <span class="grow"></span>
+          <span class="trend" id="trend">Tendance <i id="trendBar"></i><span id="trendText"></span></span>
+          <div class="seg" id="chartType" role="group" aria-label="Type de graphique"><button data-v="candles">Bougies</button><button data-v="line">Ligne</button></div>
+        </header>
+        <div class="canvas"><canvas id="canvas" role="img" aria-label="Graphique du cours de l'actif sélectionné"></canvas><span class="num" id="ohlc"></span></div>
+      </section>
+      <section class="panel book">
+        <header class="tabs" id="bookTabs"><button data-v="positions">Positions <span class="num" id="posCount"></span></button><button data-v="log">Historique</button></header>
+        <div class="scroll" id="positions"></div>
+        <div class="scroll" id="log"></div>
+      </section>
+    </div>
+
+    <div class="col right">
+      <section class="panel desk">
+        <header class="tabs" id="deskTabs"><button data-v="order">Ordre</button><button data-v="upgrades">Upgrades du desk <span class="num" id="upCount"></span></button></header>
+        <div class="body" id="order">
+          <div class="field"><span>Taille (part du cash libre)</span>
+            <div class="seg" id="sizes" role="group" aria-label="Taille"><button data-v="10">10%</button><button data-v="25">25%</button><button data-v="50">50%</button><button data-v="100">MAX</button><button data-v="fixed">Fixe</button></div>
+            <input id="fixed" class="num" type="number" inputmode="decimal" min="10" step="50" aria-label="Montant fixe en euros" placeholder="Montant en €">
+          </div>
+          <div class="field"><span>Effet de levier</span><div class="seg" id="levs" role="group" aria-label="Levier"><button data-v="1">x1</button><button data-v="2">x2</button><button data-v="5">x5</button><button data-v="10">x10</button></div></div>
+          <div class="field"><label for="stop">Stop-loss (perte max, en % de la marge)</label><select id="stop"></select></div>
+          <dl class="lines">
+            <div><dt>Marge engagée</dt><dd class="num" id="oMargin"></dd></div>
+            <div><dt>Exposition</dt><dd class="num" id="oExpo"></dd></div>
+            <div><dt id="oFeeL">Frais d'ouverture</dt><dd class="num" id="oFee"></dd></div>
+          </dl>
+          <div class="trade"><button id="long">LONG<small>Acheter</small></button><button id="short">SHORT<small>Vendre à découvert</small></button></div>
+          <p id="why" role="status"></p>
+        </div>
+        <div id="upgrades"></div>
+      </section>
+      <section class="panel risk">
+        <header><h2>Risque et marge</h2><span class="badge" id="riskState"></span></header>
+        <div class="body">
+          <div class="pair"><span class="muted">Santé du compte</span><span class="num" id="rHealth"></span></div>
+          <div class="gauge"><i id="gHealth"></i></div>
+          <div class="pair"><span class="muted">Marge utilisée</span><span class="num" id="rUse"></span></div>
+          <div class="gauge"><i id="gUse"></i></div>
+          <div class="pair"><span class="muted">PnL latent</span><span class="num" id="rPnl"></span></div>
+          <div class="pair"><span class="muted">Niveau de marge</span><span class="num" id="rLevel"></span></div>
+          <div class="pair"><span class="muted">Mouvement adverse avant appel</span><span class="num" id="rDist"></span></div>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+
+<div id="redAlert"></div>
+<div id="toasts" role="status" aria-live="polite"></div>
+
+<dialog id="dlgReset" aria-labelledby="dr">
+  <h2 id="dr">Réinitialiser la partie ?</h2>
+  <p>Capital, positions, upgrades et statistiques seront définitivement effacés.</p>
+  <div class="row"><button id="resetNo" autofocus>Annuler</button><button id="resetYes" class="danger">Tout effacer</button></div>
+</dialog>
+<dialog id="dlgOver" aria-labelledby="do">
+  <h2 id="do">Desk en faillite</h2>
+  <p id="overText"></p>
+  <div class="row"><button id="overYes" class="danger">Repartir avec 10 000 €</button></div>
+</dialog>
+
+<script>
+(() => {
+'use strict';
+
+/* ============================================================
+   1. CONFIGURATION : tous les réglages d'équilibrage sont ici
+   ============================================================ */
+const CFG = {
+  startCash: 10000,
+  dt: 0.25,              // un tick = 0,25 s de marché à x1
+  ticksPerCandle: 8,     // une bougie = 2 s à x1
+  candles: 100,
+  ticksPerDay: 1020,     // une séance 09:00-17:30 = 4 min 15 s à x1
+  minutesPerTick: 0.5,
+  fee: 0.001,
+  marginCall: 0.15,      // seuil equity / marge utilisée
+  marginCallAnalyst: 0.10,
+  minMargin: 10,
+  maxPositions: 10,
+  bankruptBelow: 100,
+  reserve: 500,          // cash à conserver après l'achat d'un upgrade
+  clickGuard: 250,       // ms entre deux ordres
+  newsMin: 60, newsMax: 120,       // 15 à 30 s
+  effectMin: 20, effectMax: 48,    // 5 à 12 s
+  previewTicks: 16,      // préavis de l'analyste : 4 s
+  newsFlip: 0.18,        // le marché prend parfois la news à contre-pied
+  analystAccuracy: 0.85,
+  saveEvery: 5000,
+};
+const SAVE_KEY = 'desk-tycoon-v1';
+
+/* vol : volatilité par racine de seconde · beta : part de bruit commune au marché
+   revert : force de rappel vers l'ancre · news : amplitude d'une news de force 1 */
+const ASSETS = {
+  TECH:  { name: 'NovaTech Corp',  base: 184.5, vol: 0.0016, beta: 0.35, revert: 0.0008, regime: 0.00022, cycle: 0,     news: 0.018 },
+  WHEAT: { name: 'Contrat Blé',    base: 226.8, vol: 0.0011, beta: 0,    revert: 0.02,   regime: 0,       cycle: 0.035, news: 0.017 },
+  INDEX: { name: 'EuroCore 50',    base: 4985,  vol: 0.0006, beta: 0.6,  revert: 0.002,  regime: 0.00004, cycle: 0,     news: 0.007 },
+};
+const KEYS = Object.keys(ASSETS);
+
+/* fx : force et sens par actif · vol : multiplicateur de volatilité
+   rand : sens tiré au sort, le titre ne permet pas de le deviner */
+const NEWS = [
+  { cat: 'Macro', txt: 'Annonce de taux de la banque centrale : forte volatilité', fx: { TECH: 1.2, INDEX: 1.1 }, vol: 2.6, rand: true },
+  { cat: 'Macro', txt: 'Inflation inférieure aux attentes : les marchés respirent', fx: { TECH: 1, INDEX: 1 }, vol: 1.5 },
+  { cat: 'Macro', txt: 'Inflation au-dessus du consensus : craintes de resserrement', fx: { TECH: -1.1, INDEX: -1 }, vol: 1.7 },
+  { cat: 'Macro', txt: 'Crise de liquidité : pression vendeuse généralisée', fx: { INDEX: -1.4, TECH: -1.2, WHEAT: -0.5 }, vol: 2.2 },
+  { cat: 'Macro', txt: "Chiffres de l'emploi solides en zone euro", fx: { INDEX: 0.9, TECH: 0.4 }, vol: 1.3 },
+  { cat: 'Macro', txt: 'Accord commercial signé entre grandes puissances', fx: { INDEX: 1, TECH: 0.7 }, vol: 1.4 },
+  { cat: 'Marché', txt: "Expiration d'options : volumes agités, direction incertaine", fx: { INDEX: 0, TECH: 0 }, vol: 2 },
+  { cat: 'Tech', txt: 'Résultats records dans la Tech : NovaTech dépasse les prévisions', fx: { TECH: 1.4, INDEX: 0.3 }, vol: 1.8 },
+  { cat: 'Tech', txt: "NovaTech visée par une enquête antitrust", fx: { TECH: -1.3 }, vol: 1.8 },
+  { cat: 'Tech', txt: 'NovaTech dévoile une puce de nouvelle génération', fx: { TECH: 1.1 }, vol: 1.6 },
+  { cat: 'Tech', txt: 'Panne mondiale des services cloud de NovaTech', fx: { TECH: -1.1 }, vol: 1.9 },
+  { cat: 'Tech', txt: "Rumeurs d'OPA autour de NovaTech, démentis contradictoires", fx: { TECH: 1.4 }, vol: 2.4, rand: true },
+  { cat: 'Météo', txt: 'Sécheresse majeure : flambée du Blé', fx: { WHEAT: 1.5 }, vol: 1.8 },
+  { cat: 'Météo', txt: 'Pluies abondantes sur les plaines céréalières', fx: { WHEAT: -1 }, vol: 1.4 },
+  { cat: 'Météo', txt: 'Gel tardif : les récoltes de blé menacées', fx: { WHEAT: 1.2 }, vol: 1.7 },
+  { cat: 'Matières', txt: 'Récolte de blé record annoncée', fx: { WHEAT: -1.3 }, vol: 1.6 },
+  { cat: 'Matières', txt: 'Rapport mensuel sur les stocks mondiaux de céréales', fx: { WHEAT: 1.2 }, vol: 2.1, rand: true },
+  { cat: 'Géopolitique', txt: 'Ports céréaliers bloqués : exportations suspendues', fx: { WHEAT: 1.4, INDEX: -0.6 }, vol: 2 },
+  { cat: 'Géopolitique', txt: 'Corridor céréalier rouvert après négociations', fx: { WHEAT: -1.2, INDEX: 0.4 }, vol: 1.6 },
+];
+
+const UPGRADES = [
+  { id: 'data',    cost: 1500,  name: 'Flux Data Pro',         desc: 'Moyenne mobile et jauge de tendance sur le graphique.' },
+  { id: 'broker',  cost: 2500,  name: 'Négociation Courtier',  desc: 'Frais de courtage réduits de 50 %.' },
+  { id: 'stop',    cost: 4000,  name: 'Module Stop-Loss',      desc: 'Ferme une position dès que sa perte atteint votre seuil.' },
+  { id: 'lev10',   cost: 7500,  name: 'Accès Levier x10',      desc: 'Débloque le levier x10. Gros coups, gros risques.' },
+  { id: 'analyst', cost: 15000, name: 'Analyste IA Junior',    desc: 'Scanner : sens probable des news, 4 s avant leur sortie (fiable à 85 %). Seuil de margin call abaissé de 15 à 10 %.' },
+];
+const LEVERAGES = [1, 2, 5, 10];
+const STOPS = [0, 5, 10, 20, 30, 50, 75];
+
+/* ============================================================
+   2. STATE : source unique de vérité, sérialisable en JSON
+   ============================================================ */
+let state;
+
+function newState() {
+  const s = {
+    tick: -CFG.candles * CFG.ticksPerCandle, // les ticks négatifs préremplissent le graphique
+    speed: 1, paused: false, sound: true,
+    balance: CFG.startCash,                  // cash total, marge comprise
+    assets: {}, positions: [], nextId: 1,
+    effects: [], news: [], pending: null,
+    upgrades: {},
+    stats: { dayPnl: 0, trades: 0, wins: 0, best: null, worst: null },
+    log: [],
+    ui: { asset: 'TECH', chart: 'candles', size: '25', fixed: 1000, lev: 1, stop: 0, book: 'positions', desk: 'order' },
+  };
+  for (const k of KEYS) s.assets[k] = { price: ASSETS[k].base, dayOpen: ASSETS[k].base, regime: 0, regimeLeft: 0, phase: Math.random() * Math.PI * 2, candles: [] };
+  return s;
+}
+
+function startNewGame(keepSound) {
+  state = newState();
+  if (keepSound !== undefined) state.sound = keepSound;
+  while (state.tick < 0) stepPrices();
+  for (const k of KEYS) state.assets[k].dayOpen = state.assets[k].price;
+  scheduleNews(40);
+  addLog('info', `Ouverture du desk avec ${eur(CFG.startCash)}`);
+}
+
+/* ============================================================
+   3. OUTILS
+   ============================================================ */
+const $ = id => document.getElementById(id);
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const rand = (a, b) => a + Math.random() * (b - a);
+const randInt = (a, b) => Math.floor(rand(a, b + 1));
+const isNum = v => typeof v === 'number' && Number.isFinite(v);
+/** Bruit gaussien (Box-Muller) ; 1 - random() évite log(0). */
+const gauss = () => Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(2 * Math.PI * Math.random());
+
+const nf = o => new Intl.NumberFormat('fr-FR', o);
+const F = {
+  eur: nf({ style: 'currency', currency: 'EUR' }),
+  eurS: nf({ style: 'currency', currency: 'EUR', signDisplay: 'exceptZero' }),
+  num: nf({ minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+  pct: nf({ style: 'percent', minimumFractionDigits: 2, maximumFractionDigits: 2, signDisplay: 'exceptZero' }),
+  pct1: nf({ style: 'percent', minimumFractionDigits: 1, maximumFractionDigits: 1 }),
+  pct0: nf({ style: 'percent', maximumFractionDigits: 0 }),
+};
+const eur = v => F.eur.format(v), eurS = v => F.eurS.format(v), pct = v => F.pct.format(v), num = v => F.num.format(v);
+const signClass = v => v > 0.004 ? 'up' : v < -0.004 ? 'down' : '';
+
+/** Tick → jour et heure de marché. */
+function clockOf(tick) {
+  const inDay = ((tick % CFG.ticksPerDay) + CFG.ticksPerDay) % CFG.ticksPerDay;
+  const m = 540 + Math.floor(inDay * CFG.minutesPerTick);
+  return { day: Math.floor(tick / CFG.ticksPerDay) + 1, time: String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0') };
+}
+function addLog(kind, text, amount = null) {
+  const c = clockOf(Math.max(0, state.tick));
+  state.log.unshift({ kind, text, amount, at: `J${c.day} ${c.time}` });
+  state.log.length = Math.min(state.log.length, 80);
+  dirty.log = true;
+}
+
+/* ============================================================
+   4. MOTEUR DE MARCHÉ
+   ============================================================ */
+
+/** Avance tous les cours d'un tick : dérive + bruit + rappel vers la moyenne + news. */
+function stepPrices() {
+  state.tick++;
+  const market = gauss(), sq = Math.sqrt(CFG.dt);
+  for (const k of KEYS) {
+    const def = ASSETS[k], a = state.assets[k];
+
+    // Régime de tendance persistant, retiré au sort toutes les 15 à 50 s
+    if (def.regime && --a.regimeLeft <= 0) {
+      a.regime = def.regime * gauss();
+      a.regimeLeft = randInt(60, 200);
+    }
+    // Ancre : prix de base, modulé par un cycle long pour la matière première
+    const anchor = Math.log(def.base) + def.cycle * Math.sin(state.tick * CFG.dt * 2 * Math.PI / 260 + a.phase);
+    let r = (a.regime + def.revert * (anchor - Math.log(a.price))) * CFG.dt;
+
+    // News actives : choc initial, puis dérive jusqu'à la fin de l'effet
+    let volMul = 1;
+    for (const e of state.effects) {
+      if (e.asset !== k) continue;
+      r += e.drift + e.shock;
+      e.shock = 0;
+      volMul = Math.max(volMul, e.vol);
+    }
+    const noise = def.beta * market + Math.sqrt(1 - def.beta ** 2) * gauss();
+    r += def.vol * volMul * sq * noise;
+
+    const prev = a.price;
+    a.price = clamp(prev * Math.exp(clamp(r, -0.08, 0.08)), def.base * 0.05, def.base * 20);
+
+    // Agrégation en bougies
+    const last = a.candles[a.candles.length - 1];
+    if (!last || state.tick % CFG.ticksPerCandle === 0) {
+      a.candles.push({ t: state.tick, o: prev, h: Math.max(prev, a.price), l: Math.min(prev, a.price), c: a.price });
+      if (a.candles.length > CFG.candles + 20) a.candles.shift(); // marge pour la moyenne mobile
+    } else {
+      last.h = Math.max(last.h, a.price); last.l = Math.min(last.l, a.price); last.c = a.price;
+    }
+  }
+  state.effects = state.effects.filter(e => --e.left > 0);
+}
+
+/* --- Actualités --- */
+/** Prépare la prochaine news à l'avance, pour que l'analyste puisse l'anticiper. */
+function scheduleNews(delay = randInt(CFG.newsMin, CFG.newsMax)) {
+  const recent = state.news.slice(0, 4).map(n => n.txt);
+  const pool = NEWS.filter(n => !recent.includes(n.txt));
+  const tpl = pool[randInt(0, pool.length - 1)];
+  const flip = (tpl.rand ? Math.random() < 0.5 : Math.random() < CFG.newsFlip) ? -1 : 1;
+  const analystRight = Math.random() < CFG.analystAccuracy ? 1 : -1;
+  const strength = rand(0.65, 1.3), fx = {}, hint = {};
+  for (const k in tpl.fx) {
+    fx[k] = tpl.fx[k] * flip * strength;
+    hint[k] = Math.sign(fx[k]) * analystRight;
+  }
+  state.pending = { at: state.tick + delay, cat: tpl.cat, txt: tpl.txt, vol: tpl.vol, fx, hint };
+}
+
+function stepNews() {
+  if (!state.pending || state.tick < state.pending.at) return;
+  const n = state.pending, dur = randInt(CFG.effectMin, CFG.effectMax);
+  for (const k in n.fx) {
+    const move = n.fx[k] * ASSETS[k].news;
+    state.effects.push({ asset: k, shock: move * 0.3, drift: move * 0.7 / dur, vol: n.vol, left: dur });
+    const c = state.assets[k].candles; c[c.length - 1].n = 1; // repère sur le graphique
+  }
+  state.news.unshift({ cat: n.cat, txt: n.txt, hint: n.hint, start: state.tick, dur });
+  state.news.length = Math.min(state.news.length, 25);
+  scheduleNews();
+  dirty.news = true;
+  sound('news');
+}
+
+/** Un pas complet de simulation. */
+function step() {
+  const day = clockOf(state.tick).day;
+  stepPrices();
+  stepNews();
+  checkStops();
+  checkMargin();
+  checkBankrupt();
+  if (clockOf(state.tick).day !== day) endDay(day);
+  dirty.live = true;
+}
+
+function endDay(day) {
+  const p = state.stats.dayPnl;
+  addLog('info', `Clôture du jour ${day} · equity ${eur(account().equity)}`, p);
+  toast(`Jour ${day} terminé. PnL réalisé : ${eurS(p)}`, p < 0 ? 'bad' : 'good');
+  state.stats.dayPnl = 0;
+  for (const k of KEYS) state.assets[k].dayOpen = state.assets[k].price;
+}
+
+/* ============================================================
+   5. TRADING ET GESTION DU RISQUE
+   ============================================================ */
+const feeRate = () => CFG.fee * (state.upgrades.broker ? 0.5 : 1);
+const callLevel = () => state.upgrades.analyst ? CFG.marginCallAnalyst : CFG.marginCall;
+const pnlOf = p => p.dir * (state.assets[p.asset].price - p.entry) * p.units;
+const pnlPct = p => p.margin > 0 ? pnlOf(p) / p.margin : 0;
+const label = p => `${ASSETS[p.asset].name} ${p.dir > 0 ? 'LONG' : 'SHORT'} x${p.lev}`;
+
+/** Photographie du compte. Les pertes latentes réduisent le cash libre,
+ *  les gains latents ne l'augmentent pas tant qu'ils ne sont pas encaissés. */
+function account() {
+  let used = 0, pnl = 0, exposure = 0;
+  for (const p of state.positions) {
+    used += p.margin; pnl += pnlOf(p); exposure += p.units * state.assets[p.asset].price;
+  }
+  const equity = state.balance + pnl;
+  return {
+    used, pnl, exposure, equity,
+    free: Math.max(0, Math.min(state.balance, equity) - used),
+    level: used > 0 ? equity / used : Infinity,
+  };
+}
+
+/** Calcule l'ordre en cours et la raison d'un éventuel refus. */
+function quote() {
+  const u = state.ui, acc = account(), rate = feeRate();
+  const max = Math.floor(acc.free / (1 + u.lev * rate) * 100) / 100; // les frais doivent aussi être couverts
+  const asked = u.size === 'fixed' ? u.fixed : Math.min(max, acc.free * Number(u.size) / 100);
+  const margin = isNum(asked) && asked > 0 ? Math.floor(asked * 100) / 100 : 0;
+  let error = '';
+  if (u.lev === 10 && !state.upgrades.lev10) error = 'Levier x10 non débloqué';
+  else if (state.positions.length >= CFG.maxPositions) error = `Maximum ${CFG.maxPositions} positions ouvertes`;
+  else if (max < CFG.minMargin) error = 'Cash libre insuffisant';
+  else if (margin < CFG.minMargin) error = `Montant minimum : ${eur(CFG.minMargin)}`;
+  else if (margin > max) error = `Maximum disponible : ${eur(max)}`;
+  return { margin, notional: margin * u.lev, fee: margin * u.lev * rate, error };
+}
+
+let lastOrderAt = -Infinity;
+function openPosition(dir) {
+  const now = performance.now();
+  if (now - lastOrderAt < CFG.clickGuard) return; // anti double-clic
+  const q = quote();
+  if (q.error || isBankrupt()) { if (q.error) toast(q.error, 'alert'); return; }
+  lastOrderAt = now;
+  const u = state.ui, price = state.assets[u.asset].price;
+  const p = { id: state.nextId++, asset: u.asset, dir, lev: u.lev, margin: q.margin, units: q.notional / price, entry: price, fee: q.fee, stop: state.upgrades.stop ? u.stop : 0 };
+  state.balance -= q.fee;
+  state.positions.push(p);
+  addLog('open', `Ouverture ${label(p)} · marge ${eur(p.margin)} à ${num(price)}`, -q.fee);
+  sound('open');
+  afterTrade();
+}
+
+/** Ferme une position. Sans effet si l'identifiant n'existe plus (clics répétés). */
+function closePosition(id, reason = 'manual') {
+  const i = state.positions.findIndex(p => p.id === id);
+  if (i < 0) return null;
+  const p = state.positions[i], pnl = pnlOf(p);
+  const fee = p.units * state.assets[p.asset].price * feeRate();
+  const net = pnl - fee - p.fee; // résultat net des deux commissions
+  state.positions.splice(i, 1);
+  state.balance += pnl - fee;
+  // Protection contre le solde négatif, une fois toutes les positions soldées
+  if (!state.positions.length) state.balance = Math.max(0, state.balance);
+
+  const s = state.stats;
+  s.trades++; if (net > 0) s.wins++;
+  s.dayPnl += net;
+  s.best = s.best === null ? net : Math.max(s.best, net);
+  s.worst = s.worst === null ? net : Math.min(s.worst, net);
+
+  const verb = { manual: 'Clôture', stop: 'Stop-loss', margin: 'Liquidation' }[reason];
+  addLog(reason === 'margin' ? 'margin' : 'close', `${verb} ${label(p)} à ${num(state.assets[p.asset].price)}`, net);
+  if (reason !== 'margin') {
+    toast(`${verb} ${label(p)} : ${eurS(net)}`, net >= 0 ? 'good' : 'bad');
+    sound(net >= 0 ? 'win' : 'loss');
+  }
+  afterTrade();
+  return net;
+}
+
+function checkStops() {
+  if (!state.upgrades.stop) return;
+  for (const p of [...state.positions]) if (p.stop > 0 && pnlPct(p) <= -p.stop / 100) closePosition(p.id, 'stop');
+}
+
+let warned = false;
+function checkMargin() {
+  const a = account();
+  if (!a.used) { warned = false; return; }
+  if (a.level < callLevel()) {
+    // Liquidation des positions perdantes, puis de tout le reste si cela ne suffit pas
+    let total = 0, count = 0;
+    const liquidate = list => { for (const p of list) { total += closePosition(p.id, 'margin') || 0; count++; } };
+    liquidate(state.positions.filter(p => pnlOf(p) < 0));
+    if (state.positions.length && account().level < callLevel()) liquidate([...state.positions]);
+    addLog('margin', `MARGIN CALL : ${count} position${count > 1 ? 's' : ''} liquidée${count > 1 ? 's' : ''}`, total);
+    toast(`MARGIN CALL. Liquidation forcée : ${eurS(total)}`, 'margin', 7000);
+    replay($('redAlert'), 'on');
+    sound('margin');
+    warned = false;
+  } else if (a.level < 0.4 && !warned) {
+    warned = true;
+    toast(`Alerte de marge : equity à ${F.pct0.format(a.level)} de la marge utilisée`, 'alert', 5000);
+    sound('warn');
+  } else if (a.level > 0.5) warned = false;
+}
+
+const isBankrupt = () => !state.positions.length && state.balance < CFG.bankruptBelow;
+function checkBankrupt() {
+  if (!isBankrupt() || $('dlgOver').open) return;
+  if ($('dlgReset').open) $('dlgReset').close();
+  const s = state.stats;
+  $('overText').textContent = `Il reste ${eur(state.balance)} après ${s.trades} trade${s.trades > 1 ? 's' : ''} et ${clockOf(state.tick).day} jour(s) de marché. Le comité des risques ferme le desk.`;
+  $('dlgOver').showModal();
+  save();
+}
+
+function buyUpgrade(id) {
+  const u = UPGRADES.find(x => x.id === id);
+  if (!u || state.upgrades[id] || account().free < u.cost + CFG.reserve) return;
+  state.balance -= u.cost;
+  state.upgrades[id] = true;
+  addLog('upgrade', `Upgrade acheté : ${u.name}`, -u.cost);
+  toast(`${u.name} activé`, 'good');
+  sound('win');
+  dirty.upgrades = dirty.news = true;
+  afterTrade();
+}
+
+function afterTrade() {
+  dirty.positions = dirty.live = true;
+  save();
+}
+
+/* ============================================================
+   6. SAUVEGARDE
+   ============================================================ */
+let saveFailed = false;
+function save() {
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); }
+  catch { if (!saveFailed) { saveFailed = true; toast('Sauvegarde impossible dans ce navigateur', 'alert'); } }
+}
+
+/** Recharge une partie en écartant toute donnée incohérente. */
+function load() {
+  try {
+    const s = JSON.parse(localStorage.getItem(SAVE_KEY));
+    if (!s || !isNum(s.balance) || !isNum(s.tick) || s.tick < 0) return false;
+    const goodCandle = c => c && [c.t, c.o, c.h, c.l, c.c].every(isNum) && c.l > 0;
+    for (const k of KEYS) {
+      const a = s.assets[k];
+      if (![a.price, a.dayOpen, a.regime, a.regimeLeft, a.phase].every(isNum) || a.price <= 0 || a.dayOpen <= 0 || !a.candles.length || !a.candles.every(goodCandle)) return false;
+    }
+    const d = newState();
+    const out = { ...d, ...s, ui: { ...d.ui, ...s.ui }, stats: { ...d.stats, ...s.stats }, upgrades: { ...s.upgrades } };
+    out.positions = (s.positions || []).filter(p => ASSETS[p.asset] && Math.abs(p.dir) === 1 && [p.id, p.lev, p.margin, p.units, p.entry, p.fee, p.stop].every(isNum) && p.margin > 0 && p.units > 0 && p.entry > 0);
+    out.nextId = Math.max(0, ...out.positions.map(p => p.id)) + 1;
+    for (const k of ['effects', 'news', 'log']) if (!Array.isArray(out[k])) out[k] = [];
+    if (![1, 2, 5].includes(out.speed)) out.speed = 1;
+    if (!ASSETS[out.ui.asset]) out.ui.asset = 'TECH';
+    if (!LEVERAGES.includes(out.ui.lev)) out.ui.lev = 1;
+    state = out;
+    if (!state.pending || !isNum(state.pending.at) || !state.pending.fx) scheduleNews();
+    return true;
+  } catch { return false; }
+}
+
+/* ============================================================
+   7. AUDIO : bips synthétisés, aucun fichier externe
+   ============================================================ */
+const SOUNDS = { open: [[440, 0]], win: [[523, 0], [784, .08]], loss: [[330, 0], [247, .09]], news: [[880, 0]], warn: [[600, 0], [600, .16]], margin: [[220, 0], [165, .18], [220, .36], [165, .54]] };
+let audio;
+function sound(name) {
+  if (!state.sound || !audio || audio.state !== 'running') return;
+  for (const [freq, at] of SOUNDS[name]) {
+    const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + at;
+    o.type = name === 'margin' ? 'square' : 'sine'; o.frequency.value = freq;
+    g.gain.setValueAtTime(name === 'news' ? .02 : .05, t);
+    g.gain.exponentialRampToValueAtTime(.0001, t + .16);
+    o.connect(g).connect(audio.destination); o.start(t); o.stop(t + .17);
+  }
+}
+/** Les navigateurs exigent un geste de l'utilisateur avant tout son. */
+function unlockAudio() {
+  try { audio ??= new (window.AudioContext || window.webkitAudioContext)(); if (audio.state === 'suspended') audio.resume().catch(() => {}); } catch { /* audio indisponible */ }
+}
+
+/* ============================================================
+   8. RENDU CANVAS
+   ============================================================ */
+const canvas = $('canvas'), ctx = canvas.getContext('2d');
+let cw = 0, ch = 0, hoverX = null;
+const COL = { up: '#10B981', down: '#EF4444', grid: '#1A2130', text: '#93A0B4', ink: '#E5E9F0', price: '#3B82F6', ma: '#F59E0B', bg: '#121721' };
+
+/** Version légère de num() pour le canvas, redessiné en continu. */
+const fixed = (v, d = 2) => v.toFixed(d).replace('.', ',');
+
+function resizeCanvas() {
+  const r = canvas.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  cw = r.width; ch = r.height;
+  canvas.width = Math.round(cw * dpr); canvas.height = Math.round(ch * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0); // on dessine ensuite en pixels CSS
+  dirty.live = true;
+}
+
+/** Moyenne mobile simple des clôtures à l'indice i, null si l'historique est trop court. */
+function sma(c, i, n) {
+  if (i < n - 1) return null;
+  let s = 0; for (let j = i - n + 1; j <= i; j++) s += c[j].c;
+  return s / n;
+}
+
+/** Prix d'entrée moyen pondéré par les quantités, par sens. */
+function averageEntries(asset) {
+  return [1, -1].map(dir => {
+    const ps = state.positions.filter(p => p.asset === asset && p.dir === dir);
+    const units = ps.reduce((s, p) => s + p.units, 0);
+    return units > 0 ? { dir, price: ps.reduce((s, p) => s + p.units * p.entry, 0) / units } : null;
+  }).filter(Boolean);
+}
+
+/** Pas de grille « rond » : 1, 2 ou 5 × 10^n. */
+function niceStep(range, count) {
+  const raw = range / count, p = 10 ** Math.floor(Math.log10(raw)), n = raw / p;
+  return p * (n < 1.5 ? 1 : n < 3.5 ? 2 : n < 7.5 ? 5 : 10);
+}
+
+function drawChart() {
+  if (cw < 50 || ch < 50) return;
+  const a = state.assets[state.ui.asset], all = a.candles, off = Math.max(0, all.length - CFG.candles), view = all.slice(off);
+  const R = 68, B = 22, T = 26, w = cw - R, h = ch - B - T;
+  ctx.clearRect(0, 0, cw, ch);
+  ctx.font = '12px ui-monospace, Consolas, monospace';
+  ctx.textBaseline = 'middle'; ctx.lineWidth = 1;
+
+  let lo = Infinity, hi = -Infinity;
+  for (const c of view) { lo = Math.min(lo, c.l); hi = Math.max(hi, c.h); }
+  const span = Math.max(hi - lo, a.price * 0.004); // jamais de division par zéro
+  const entries = averageEntries(state.ui.asset);
+  for (const e of entries) if (e.price > lo - span * .6 && e.price < hi + span * .6) { lo = Math.min(lo, e.price); hi = Math.max(hi, e.price); }
+  const mid = (lo + hi) / 2, range = Math.max(hi - lo, a.price * 0.004) * 1.1;
+  lo = mid - range / 2; hi = mid + range / 2;
+  const Y = p => T + (hi - p) / range * h;
+  const slot = w / CFG.candles, X = i => (i + .5 + CFG.candles - view.length) * slot;
+  const px = v => Math.round(v) + .5;
+
+  // Grille et axes
+  ctx.strokeStyle = COL.grid; ctx.fillStyle = COL.text;
+  const stepY = niceStep(range, Math.max(2, h / 48)), dec = stepY < 1 ? 2 : stepY < 10 ? 1 : 0;
+  ctx.beginPath();
+  for (let p = Math.ceil(lo / stepY) * stepY; p < hi; p += stepY) {
+    const y = px(Y(p)); ctx.moveTo(0, y); ctx.lineTo(w, y);
+    if (Math.abs(y - Y(a.price)) > 15) ctx.fillText(fixed(p, dec), w + 7, y);
+  }
+  ctx.textAlign = 'center';
+  const every = w < 420 ? 30 : 15;
+  view.forEach((c, i) => {
+    if (Math.round(c.t / CFG.ticksPerCandle) % every) return;
+    const x = px(X(i)); ctx.moveTo(x, T); ctx.lineTo(x, T + h);
+    if (x > 22 && x < w - 22) ctx.fillText(clockOf(c.t).time, x, ch - 10);
+  });
+  ctx.stroke();
+  ctx.textAlign = 'left';
+
+  // Repères de news
+  ctx.fillStyle = COL.ma;
+  view.forEach((c, i) => { if (c.n) { const x = X(i); ctx.beginPath(); ctx.moveTo(x - 4, T + h); ctx.lineTo(x + 4, T + h); ctx.lineTo(x, T + h - 7); ctx.fill(); } });
+
+  // Cours
+  if (state.ui.chart === 'line') {
+    const path = () => { ctx.beginPath(); view.forEach((c, i) => i ? ctx.lineTo(X(i), Y(c.c)) : ctx.moveTo(X(i), Y(c.c))); };
+    path(); ctx.lineTo(X(view.length - 1), T + h); ctx.lineTo(X(0), T + h);
+    const g = ctx.createLinearGradient(0, T, 0, T + h); g.addColorStop(0, 'rgba(59,130,246,.28)'); g.addColorStop(1, 'rgba(59,130,246,0)');
+    ctx.fillStyle = g; ctx.fill();
+    path(); ctx.strokeStyle = COL.price; ctx.lineWidth = 1.75; ctx.stroke(); ctx.lineWidth = 1;
+  } else {
+    const bw = Math.max(1, slot * .68);
+    for (const up of [true, false]) {
+      ctx.fillStyle = up ? COL.up : COL.down;
+      view.forEach((c, i) => {
+        if ((c.c >= c.o) !== up) return;
+        const x = X(i), y1 = Y(Math.max(c.o, c.c)), y2 = Y(Math.min(c.o, c.c));
+        ctx.fillRect(x - .5, Y(c.h), 1, Y(c.l) - Y(c.h));
+        ctx.fillRect(x - bw / 2, y1, bw, Math.max(1, y2 - y1));
+      });
+    }
+  }
+
+  // Moyenne mobile (Flux Data Pro)
+  if (state.upgrades.data) {
+    ctx.save(); ctx.beginPath(); ctx.rect(0, T, w, h); ctx.clip();
+    ctx.strokeStyle = COL.ma; ctx.lineWidth = 1.5; ctx.beginPath();
+    let pen = false;
+    view.forEach((c, i) => { const m = sma(all, i + off, 20); if (m === null) return; pen ? ctx.lineTo(X(i), Y(m)) : ctx.moveTo(X(i), Y(m)); pen = true; });
+    ctx.stroke(); ctx.restore();
+    if (cw >= 480) { ctx.fillStyle = COL.ma; ctx.textAlign = 'right'; ctx.fillText('MM20', w - 6, T - 12); ctx.textAlign = 'left'; }
+  }
+
+  // Prix d'entrée moyen, épinglé au bord s'il sort du cadre
+  entries.forEach((e, n) => {
+    const y = Y(e.price), out = y < T ? '▲ ' : y > T + h ? '▼ ' : '', yy = px(clamp(y, T + 9, T + h - 9)), col = e.dir > 0 ? COL.up : COL.down;
+    if (!out) { ctx.strokeStyle = col; ctx.setLineDash([2, 3]); ctx.beginPath(); ctx.moveTo(0, px(y)); ctx.lineTo(w, px(y)); ctx.stroke(); ctx.setLineDash([]); }
+    const txt = `${out}${e.dir > 0 ? 'LONG' : 'SHORT'} moy. ${fixed(e.price)}`, tw = ctx.measureText(txt).width + 12, x = 6 + n * 160;
+    ctx.fillStyle = COL.bg; ctx.fillRect(x, yy - 9, tw, 18);
+    ctx.strokeStyle = col; ctx.strokeRect(x + .5, yy - 9, tw, 18);
+    ctx.fillStyle = col; ctx.fillText(txt, x + 6, yy + .5);
+  });
+
+  // Prix actuel en pointillés, avec son étiquette
+  const y = px(Y(a.price));
+  ctx.strokeStyle = COL.price; ctx.setLineDash([5, 4]); ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); ctx.setLineDash([]);
+  ctx.fillStyle = COL.price; ctx.fillRect(w, y - 10, R, 20);
+  ctx.fillStyle = '#04101f'; ctx.font = '700 12px ui-monospace, Consolas, monospace'; ctx.fillText(fixed(a.price), w + 6, y + .5);
+
+  // Réticule et lecture OHLC
+  let c = view[view.length - 1];
+  if (hoverX !== null && hoverX < w) {
+    const i = Math.floor(hoverX / slot) - (CFG.candles - view.length);
+    if (view[i]) { c = view[i]; ctx.strokeStyle = COL.text; ctx.globalAlpha = .5; ctx.beginPath(); ctx.moveTo(px(X(i)), T); ctx.lineTo(px(X(i)), T + h); ctx.stroke(); ctx.globalAlpha = 1; }
+  }
+  const f = v => fixed(v, cw < 480 && v > 1000 ? 0 : 2);
+  setText($('ohlc'), `${clockOf(c.t).time}  O ${f(c.o)}  H ${f(c.h)}  B ${f(c.l)}  C ${f(c.c)}`);
+}
+
+/* ============================================================
+   9. RENDU DU DOM
+   Les listes ne sont reconstruites que si leur structure change ;
+   entre-temps, seules les valeurs sont mises à jour.
+   ============================================================ */
+const dirty = { live: true, positions: true, news: true, log: true, upgrades: true, ui: true };
+
+function setText(el, t) { if (el.textContent !== t) el.textContent = t; }
+function setNum(el, text, cls = '') { setText(el, text); const c = 'num ' + cls; if (el.className !== c) el.className = c; }
+function replay(el, cls) { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }
+/** Petit constructeur : textContent partout, donc aucune injection possible. */
+function h(tag, props = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const k in props) k === 'data' ? Object.assign(e.dataset, props[k]) : e[k] = props[k];
+  e.append(...kids.filter(k => k !== null));
+  return e;
+}
+function press(group, value) { for (const b of $(group).querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.v === String(value)); }
+
+function toast(text, kind = '', ms = 3500) {
+  const box = $('toasts'), t = h('div', { className: 'toast ' + kind, textContent: text });
+  box.append(t);
+  while (box.children.length > 4) box.firstChild.remove();
+  setTimeout(() => t.remove(), ms);
+}
+
+/* --- Construction initiale --- */
+const assetEls = {};
+function buildStatic() {
+  for (const k of KEYS) {
+    const price = h('span', { className: 'num price' }), chg = h('span', { className: 'num' });
+    const b = h('button', { className: 'asset', data: { v: k } }, h('b', { textContent: k }), price, h('small', { className: 'name', textContent: ASSETS[k].name }), chg);
+    assetEls[k] = { b, price, chg, last: 0 };
+    $('assets').append(b);
+  }
+  for (const u of UPGRADES) $('upgrades').append(h('div', { className: 'upg', id: 'u-' + u.id }, h('b', { textContent: u.name }), h('p', { textContent: u.desc }), h('button', { data: { up: u.id } })));
+}
+
+function stopOptions(sel, value) {
+  sel.replaceChildren(...STOPS.map(v => h('option', { value: String(v), textContent: v ? `-${v} %` : 'Aucun' })));
+  sel.value = String(value);
+}
+
+/* --- Rendus structurels --- */
+function renderUi() {
+  const u = state.ui;
+  press('assets', u.asset); press('chartType', u.chart); press('sizes', u.size); press('levs', u.lev);
+  press('bookTabs', u.book); press('deskTabs', u.desk); press('speeds', state.speed);
+  $('positions').hidden = u.book !== 'positions'; $('log').hidden = u.book !== 'log';
+  $('order').hidden = u.desk !== 'order'; $('upgrades').hidden = u.desk !== 'upgrades';
+  $('fixed').hidden = u.size !== 'fixed';
+  setText($('cName'), ASSETS[u.asset].name);
+  setText($('pause'), state.paused ? 'Reprendre' : 'Pause'); $('pause').classList.toggle('on', state.paused);
+  setText($('sound'), state.sound ? 'Son activé' : 'Son coupé'); $('sound').setAttribute('aria-pressed', state.sound);
+}
+
+function renderUpgrades() {
+  const x10 = $('levs').querySelector('[data-v="10"]');
+  x10.disabled = !state.upgrades.lev10; x10.title = state.upgrades.lev10 ? '' : 'À débloquer dans Upgrades du desk';
+  const s = $('stop');
+  if (state.upgrades.stop) { s.disabled = false; stopOptions(s, state.ui.stop); }
+  else { s.disabled = true; s.replaceChildren(h('option', { textContent: 'Module Stop-Loss requis' })); }
+  $('trend').hidden = !state.upgrades.data;
+  setText($('upCount'), `${UPGRADES.filter(u => state.upgrades[u.id]).length}/${UPGRADES.length}`);
+}
+
+function hintBadges(hint) {
+  return Object.keys(hint).map(k => {
+    const v = hint[k];
+    return h('span', { className: 'badge ' + (v > 0 ? 'up' : v < 0 ? 'down' : 'muted'), textContent: `${k} ${v > 0 ? '▲ Haussier' : v < 0 ? '▼ Baissier' : 'Neutre'}` });
+  });
+}
+
+function renderNews() {
+  const box = $('news');
+  if (!state.news.length) { box.replaceChildren(h('p', { className: 'empty', textContent: 'La première dépêche arrive dans quelques secondes.' })); return; }
+  box.replaceChildren(...state.news.map(n => h('div', { className: 'item' },
+    h('p', { textContent: n.txt }),
+    h('div', { className: 'meta' }, h('span', { className: 'num', textContent: clockOf(n.start).time }), h('span', { textContent: n.cat }),
+      ...(state.upgrades.analyst ? hintBadges(n.hint) : [h('span', { textContent: Object.keys(n.hint).join(', ') })])))));
+}
+
+function renderLog() {
+  const rows = state.log.map(l => h('tr', {},
+    h('td', { className: 'num muted', textContent: l.at }),
+    h('td', { className: l.kind === 'margin' ? 'down' : '', textContent: l.text }),
+    h('td', { className: 'num ' + signClass(l.amount), textContent: l.amount === null ? '' : eurS(l.amount) })));
+  $('log').replaceChildren(h('table', { className: 'log' }, h('tbody', {}, ...rows)));
+}
+
+let rowEls = new Map();
+function renderPositions() {
+  rowEls = new Map();
+  setText($('posCount'), state.positions.length ? String(state.positions.length) : '');
+  const box = $('positions');
+  if (!state.positions.length) {
+    box.replaceChildren(h('p', { className: 'empty', textContent: 'Aucune position ouverte. Choisissez un actif et une taille, puis LONG si vous pensez que le cours va monter, SHORT s’il va baisser.' }));
+    return;
+  }
+  const cols = ['Actif', 'Sens', 'Levier', 'Taille', 'Entrée', 'Actuel', 'PnL latent', 'Stop-loss', ''];
+  const body = h('tbody', {}, ...state.positions.map(p => {
+    const now = h('td', { className: 'num' }), pnl = h('td', { className: 'num' });
+    rowEls.set(p.id, { now, pnl });
+    let stop;
+    if (state.upgrades.stop) { stop = h('select', { ariaLabel: `Stop-loss ${label(p)}`, data: { stop: p.id } }); stopOptions(stop, p.stop); }
+    else stop = h('span', { className: 'muted', textContent: '—', title: 'Module Stop-Loss requis' });
+    const cells = [
+      h('td', { textContent: p.asset }),
+      h('td', { className: p.dir > 0 ? 'up' : 'down', textContent: p.dir > 0 ? 'LONG' : 'SHORT' }),
+      h('td', { className: 'num', textContent: 'x' + p.lev }),
+      h('td', { className: 'num', textContent: eur(p.margin * p.lev), title: `Marge engagée : ${eur(p.margin)}` }),
+      h('td', { className: 'num', textContent: num(p.entry) }),
+      now, pnl, h('td', {}, stop),
+      h('td', {}, h('button', { textContent: 'Fermer', data: { close: p.id }, ariaLabel: `Fermer ${label(p)}` })),
+    ];
+    cells.forEach((c, i) => { c.dataset.l = cols[i]; });
+    return h('tr', {}, ...cells);
+  }));
+  box.replaceChildren(h('table', { className: 'pos' }, h('thead', {}, h('tr', {}, ...cols.map(c => h('th', { textContent: c })))), body));
+}
+
+/* --- Valeurs vivantes --- */
+function renderLive() {
+  const acc = account(), s = state.stats, c = clockOf(state.tick);
+  setText($('day'), 'Jour ' + c.day); setText($('time'), c.time);
+
+  setNum($('kEquity'), eur(acc.equity)); setNum($('kCash'), eur(acc.free));
+  setNum($('kDay'), eurS(s.dayPnl), signClass(s.dayPnl));
+  setNum($('kBest'), s.best === null ? '—' : eurS(s.best), signClass(s.best));
+  setNum($('kWorst'), s.worst === null ? '—' : eurS(s.worst), signClass(s.worst));
+  setNum($('kWin'), s.trades ? `${F.pct0.format(s.wins / s.trades)} (${s.wins}/${s.trades})` : '—');
+
+  for (const k of KEYS) {
+    const a = state.assets[k], e = assetEls[k], ch = a.price / a.dayOpen - 1;
+    if (e.last && a.price !== e.last) { e.price.classList.remove('flash-up', 'flash-down'); replay(e.price, a.price > e.last ? 'flash-up' : 'flash-down'); }
+    e.last = a.price;
+    setText(e.price, num(a.price)); setNum(e.chg, pct(ch), ch > 0 ? 'up' : ch < 0 ? 'down' : '');
+  }
+  const cur = state.assets[state.ui.asset], cch = cur.price / cur.dayOpen - 1;
+  setText($('cPrice'), num(cur.price)); setNum($('cChange'), pct(cch), cch > 0 ? 'up' : cch < 0 ? 'down' : '');
+
+  for (const p of state.positions) {
+    const r = rowEls.get(p.id); if (!r) continue;
+    const v = pnlOf(p);
+    setText(r.now, num(state.assets[p.asset].price)); setNum(r.pnl, `${eurS(v)} (${pct(pnlPct(p))})`, signClass(v));
+  }
+  renderOrder(); renderRisk(acc); renderWire(); renderTrend();
+
+  for (const u of UPGRADES) {
+    const own = !!state.upgrades[u.id], b = $('u-' + u.id).querySelector('button'), can = !own && acc.free >= u.cost + CFG.reserve;
+    $('u-' + u.id).classList.toggle('owned', own);
+    b.className = 'num' + (can ? ' can' : ''); b.disabled = !can;
+    setText(b, own ? 'Acquis' : nf0.format(u.cost));
+    b.title = own || can ? '' : `Nécessite ${eur(u.cost + CFG.reserve)} de cash libre (dont ${eur(CFG.reserve)} de réserve)`;
+  }
+}
+const nf0 = nf({ style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
+
+function renderOrder() {
+  const q = quote();
+  setText($('oMargin'), eur(q.margin)); setText($('oExpo'), eur(q.notional)); setText($('oFee'), eur(q.fee));
+  setText($('oFeeL'), `Frais d'ouverture (${num(feeRate() * 100)} %)`);
+  $('long').disabled = $('short').disabled = !!q.error;
+  setText($('why'), q.error);
+}
+
+function renderRisk(a) {
+  const mc = callLevel(), health = a.used ? clamp((a.level - mc) / (1 - mc), 0, 1) : 1;
+  const use = a.used ? (a.equity > 0 ? clamp(a.used / a.equity, 0, 9.99) : 9.99) : 0;
+  const dist = a.exposure > 0 ? Math.max(0, a.equity - mc * a.used) / a.exposure : null;
+  const lvl = !a.used ? 0 : a.level < .4 || dist < .02 ? 2 : a.level < .7 || dist < .06 ? 1 : 0;
+  const cls = ['up', 'warn', 'down'][lvl], col = ['var(--up)', 'var(--warn)', 'var(--down)'][lvl];
+  $('riskState').className = 'badge ' + cls; setText($('riskState'), a.used ? ['Sain', 'Tendu', 'Critique'][lvl] : 'Aucune exposition');
+  setText($('rHealth'), F.pct0.format(health)); setText($('rUse'), `${eur(a.used)} (${F.pct0.format(use)})`);
+  $('gHealth').style.transform = `scaleX(${health})`; $('gHealth').style.backgroundColor = col;
+  $('gUse').style.transform = `scaleX(${Math.min(1, use)})`; $('gUse').style.backgroundColor = 'var(--active)';
+  setNum($('rPnl'), eurS(a.pnl), signClass(a.pnl));
+  setNum($('rLevel'), a.used ? `${F.pct0.format(a.level)} (appel < ${F.pct0.format(mc)})` : '—');
+  setNum($('rDist'), dist === null ? '—' : dist > 1 ? '> 100 %' : F.pct1.format(dist), a.used ? cls : '');
+}
+
+let wireId = '';
+function renderWire() {
+  const p = state.pending, n = state.news[0], wire = $('wire');
+  const soon = state.upgrades.analyst && p && p.at - state.tick <= CFG.previewTicks;
+  const id = soon ? 'p' + p.at : n ? 'n' + n.start : 'none';
+  if (id !== wireId) {
+    wireId = id;
+    wire.classList.toggle('alert', !!soon);
+    setText($('wireKind'), soon ? 'Scanner' : n ? n.cat : 'Dépêches');
+    if (soon) $('wireText').replaceChildren(`Dépêche ${p.cat} imminente. `, ...hintBadges(p.hint).flatMap(b => [b, ' ']));
+    else $('wireText').textContent = n ? n.txt : 'Marché ouvert. En attente de la première dépêche.';
+    replay($('wireText'), 'slide');
+  }
+  // Barre : durée restante de l'impact, ou compte à rebours du scanner
+  const left = soon ? (p.at - state.tick) / CFG.previewTicks : n ? 1 - (state.tick - n.start) / n.dur : 0;
+  $('wireBar').style.transform = `scaleX(${clamp(left, 0, 1) || 0})`;
+  $('wireBar').style.backgroundColor = soon ? 'var(--warn)' : '';
+}
+
+function renderTrend() {
+  if (!state.upgrades.data) return;
+  const c = state.assets[state.ui.asset].candles, i = c.length - 1, slow = sma(c, i, 20), fast = sma(c, i, 6);
+  if (!slow || !fast) return;
+  // Écart des moyennes, normalisé par la volatilité propre de l'actif
+  const v = clamp((fast / slow - 1) / (ASSETS[state.ui.asset].vol * 7), -1, 1), b = $('trendBar').style;
+  b.setProperty('--w', Math.abs(v) * 50 + '%'); b.setProperty('--l', v < 0 ? 50 + v * 50 + '%' : '50%'); b.setProperty('--c', v < 0 ? COL.down : COL.up);
+  setText($('trendText'), v > .25 ? 'haussière' : v < -.25 ? 'baissière' : 'neutre');
+}
+
+/** Applique uniquement les rendus demandés. */
+function render() {
+  if (dirty.ui) { dirty.ui = false; dirty.live = true; renderUi(); }
+  if (dirty.upgrades) { dirty.upgrades = false; dirty.live = true; renderUpgrades(); }
+  if (dirty.positions) { dirty.positions = false; renderPositions(); }
+  if (dirty.news) { dirty.news = false; renderNews(); }
+  if (dirty.log) { dirty.log = false; renderLog(); }
+  if (dirty.live) { dirty.live = false; renderLive(); drawChart(); }
+}
+
+/* ============================================================
+   10. INTERACTIONS
+   ============================================================ */
+function onGroup(id, fn) {
+  $(id).addEventListener('click', e => {
+    const b = e.target.closest('button[data-v]');
+    if (b && !b.disabled) { fn(b.dataset.v); dirty.ui = true; }
+  });
+}
+function togglePause() { state.paused = !state.paused; dirty.ui = true; }
+function readFixed() { const v = $('fixed').valueAsNumber; state.ui.fixed = isNum(v) ? clamp(v, 0, 1e12) : 0; dirty.live = true; }
+function reset() {
+  startNewGame(state.sound);
+  for (const k of KEYS) assetEls[k].last = 0;
+  warned = false; wireId = ''; $('fixed').value = state.ui.fixed;
+  for (const k in dirty) dirty[k] = true;
+  save();
+}
+
+function bindEvents() {
+  onGroup('assets', v => { state.ui.asset = v; });
+  onGroup('chartType', v => { state.ui.chart = v; });
+  onGroup('sizes', v => { state.ui.size = v; if (v === 'fixed') setTimeout(() => $('fixed').focus(), 50); });
+  onGroup('levs', v => { state.ui.lev = Number(v); });
+  onGroup('bookTabs', v => { state.ui.book = v; });
+  onGroup('deskTabs', v => { state.ui.desk = v; });
+  onGroup('speeds', v => { state.speed = Number(v); state.paused = false; });
+  $('pause').onclick = togglePause;
+  $('sound').onclick = () => { state.sound = !state.sound; dirty.ui = true; };
+  $('fixed').oninput = readFixed;
+  $('stop').onchange = e => { state.ui.stop = Number(e.target.value) || 0; };
+  $('long').onclick = () => openPosition(1);
+  $('short').onclick = () => openPosition(-1);
+  $('positions').addEventListener('click', e => { const b = e.target.closest('[data-close]'); if (b) closePosition(Number(b.dataset.close)); checkBankrupt(); });
+  $('positions').addEventListener('change', e => {
+    const p = state.positions.find(x => x.id === Number(e.target.dataset.stop));
+    if (p) { p.stop = Number(e.target.value) || 0; save(); }
+  });
+  $('upgrades').addEventListener('click', e => { const b = e.target.closest('[data-up]'); if (b) buyUpgrade(b.dataset.up); });
+
+  // La faillite ne peut pas être contournée avec Échap
+  $('reset').onclick = () => $('dlgReset').showModal();
+  $('resetNo').onclick = () => $('dlgReset').close();
+  $('resetYes').onclick = () => { $('dlgReset').close(); reset(); toast('Nouvelle partie'); };
+  $('dlgOver').addEventListener('cancel', e => e.preventDefault());
+  $('dlgOver').addEventListener('close', () => { if (isBankrupt()) checkBankrupt(); });
+  $('overYes').onclick = () => { reset(); $('dlgOver').close(); };
+
+  canvas.addEventListener('pointermove', e => { hoverX = e.offsetX; dirty.live = true; });
+  canvas.addEventListener('pointerleave', () => { hoverX = null; dirty.live = true; });
+  document.addEventListener('pointerdown', unlockAudio); document.addEventListener('keydown', unlockAudio);
+  // Après un clic souris, on rend le focus : Espace doit mettre en pause, pas répéter un ordre
+  document.addEventListener('click', e => { if (e.detail > 0) e.target.closest?.('button')?.blur(); });
+  document.addEventListener('keydown', e => {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || document.querySelector('dialog[open]') || e.target.closest?.('input, select, button')) return;
+    if (e.code === 'Space') { e.preventDefault(); togglePause(); }
+    else if (KEYS[e.key - 1]) { state.ui.asset = KEYS[e.key - 1]; dirty.ui = true; }
+  });
+  window.addEventListener('pagehide', save);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
+  new ResizeObserver(resizeCanvas).observe(canvas);
+}
+
+/* ============================================================
+   11. BOUCLE PRINCIPALE
+   Pas de temps fixe : la vitesse change le nombre de ticks, jamais
+   le modèle. Onglet masqué = requestAnimationFrame suspendu, donc
+   le marché attend le joueur.
+   ============================================================ */
+let lastFrame = 0, acc = 0, lastRender = 0;
+function frame(now) {
+  const real = clamp((now - lastFrame) / 1000, 0, 0.25);
+  lastFrame = now;
+  if (!state.paused && !document.querySelector('dialog[open]')) {
+    acc += real * state.speed;
+    while (acc >= CFG.dt) { acc -= CFG.dt; step(); if ($('dlgOver').open) { acc = 0; break; } }
+  }
+  if (dirty.ui || dirty.positions || now - lastRender > 90) { lastRender = now; render(); }
+  requestAnimationFrame(frame);
+}
+
+function init() {
+  buildStatic();
+  const restored = load();
+  if (!restored) startNewGame();
+  else if (state.positions.length) { state.paused = true; toast('Partie restaurée, en pause', '', 5000); }
+  $('fixed').value = state.ui.fixed;
+  bindEvents();
+  resizeCanvas();
+  render();
+  checkBankrupt();
+  setInterval(save, CFG.saveEvery);
+  requestAnimationFrame(t => { lastFrame = t; frame(t); });
+}
+init();
+})();
+</script>
+</body>
+</html>

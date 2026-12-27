@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>Desk Tycoon</title>
 <meta name="claude:search" content="Jeu de simulation de salle de marché en français, façon terminal financier sombre. Le joueur gère 10 000 € de capital fictif, ouvre des positions LONG ou SHORT avec levier sur trois actifs inventés, réagit aux news, surveille son risque de margin call et recrute une équipe, attire des investisseurs et agrandit ses bureaux. Trading game, tycoon, simulateur de trading.">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0B0E14">
 <!-- Installation sur l'écran d'accueil : facultatif, le jeu fonctionne aussi sans ces fichiers -->
 <link rel="manifest" href="manifest.webmanifest">
@@ -28,7 +28,7 @@
 }
 * { box-sizing: border-box; min-width: 0; }
 html { -webkit-text-size-adjust: 100%; overscroll-behavior-y: contain; }
-body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.4 var(--sans); overflow-x: clip; }
+body { margin: 0; padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); background: var(--bg); color: var(--ink); font: 14px/1.4 var(--sans); overflow-x: clip; }
 h1, h2, p, dl, dd { margin: 0; }
 button, input, select { font: inherit; color: inherit; }
 button { cursor: pointer; background: var(--raised); border: 1px solid var(--line); border-radius: 4px; min-height: 34px; padding: 0 10px; touch-action: manipulation; }
@@ -39,6 +39,7 @@ input, select { background: var(--bg); border: 1px solid var(--line); border-rad
 .num { font-family: var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .up { color: var(--up); } .down { color: var(--down); } .warn { color: var(--warn); } .muted { color: var(--muted); }
 [hidden] { display: none !important; }
+.mini, .nav { display: none; }
 
 /* ============================================================
    2. STRUCTURE
@@ -227,26 +228,95 @@ dialog .row { justify-content: flex-end; }
   .asset[aria-pressed=true] { box-shadow: inset 0 3px var(--active); }
   .scroll { max-height: 420px; }
 }
-@media (max-width: 720px) {
-  button, input, select { min-height: 42px; }
+/* Mobile : une « app » plein écran, une vue à la fois, navigation en bas */
+@media (max-width: 768px) {
+  :root { --nav: 56px; }
+  html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+  button, input, select { min-height: 40px; }
   input, select { font-size: 16px; }
-  .cols { grid-template-columns: minmax(0, 1fr); }
-  .top h1 { flex: 1 0 auto; }
-  .top .grow { display: none; }
-  .top .row { flex: 1 1 100%; }
-  .top .row > * { flex: 1; }
-  .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
-  .kpis div:nth-child(4) { border-left: 0; } .kpis div:nth-child(n+4) { border-top: 1px solid var(--line); }
-  .kpis div { padding: 6px 9px; } .kpis dd { font-size: 14px; }
-  .wire { flex-wrap: wrap; gap: 0 10px; padding-block: 7px; }
-  .asset { grid-template-columns: 1fr; padding: 8px 9px; }
-  .asset .num { text-align: left; } .asset small.name { display: none; }
-  .asset .price { justify-self: start; margin: 0 -3px; }
-  .chart { height: 350px; }
+  .app { display: flex; flex-direction: column; gap: 6px; padding: 6px 6px 0; overflow: hidden;
+    height: calc(100vh - env(safe-area-inset-top)); height: calc(100dvh - env(safe-area-inset-top)); padding-bottom: calc(var(--nav) + env(safe-area-inset-bottom) + 6px); }
+  .top, .wire, .kpis { flex: none; }
+
+  /* Vues : seuls les panneaux de la vue active sont affichés */
+  .cols { display: flex; flex-direction: column; align-items: stretch; gap: 6px; flex: 1; min-height: 0; overflow: hidden auto; }
+  .cols .panel { display: none; flex: none; order: 0; }
+  .kpis.panel, .top .clock, .top .tools { display: none; }
+  .app[data-view=trade] .cols { overflow: hidden; }
+  .app[data-view=trade] :is(.market, .chart, .desk),
+  .app[data-view=positions] :is(.risk, .book),
+  .app[data-view=manage] :is(.firm, .desk),
+  .app[data-view=news] .news { display: flex; }
+  .app[data-view=positions] .kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .app[data-view=manage] :is(.clock, .tools) { display: flex; }
+
+  /* Barre du haut */
+  .top { gap: 6px 8px; }
+  .top h1, .top .grow { display: none; }
+  .top .speed { order: 1; }
+  #pause { min-width: 44px; width: 44px; padding: 0; }
+  #pause .txt { display: none; }
+  #speeds button { padding: 0 9px; }
+  .top .mini { display: grid; order: 2; flex: 1 0 44%; grid-template-columns: 1fr 1fr; gap: 8px; text-align: right; line-height: 1.25; }
+  .mini span { font-size: 12px; color: var(--muted); }
+  .mini b { display: block; font-size: 14px; color: var(--ink); }
+  .top .clock { order: 3; flex: 1 0 30%; align-items: center; }
+  .top .tools { order: 4; }
+  .wire { min-height: 36px; gap: 8px; padding: 0 10px; cursor: pointer; }
+  .wire .kind { display: none; }
+  #wireText { display: flex; align-items: center; gap: 5px; width: 100%; font-size: 13px; }
+  #wireText .t { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #wireText .badge { flex: none; padding: 0 4px; }
+
+  /* Vue Trade */
+  .asset { grid-template-columns: 1fr auto; padding: 5px 8px; gap: 0 2px; min-height: 46px; }
+  .asset small.name { display: none; }
+  .asset b { grid-area: 1 / 1; font-size: 13px; }
+  .asset .price { grid-area: 2 / 1 / 3 / 3; justify-self: start; text-align: left; margin: 0 -3px; font-weight: 600; }
+  .asset > span:last-child { grid-area: 1 / 2; font-size: 12px; letter-spacing: -.04em; }
+  .app[data-view=trade] .chart { flex: 1; min-height: 0; height: auto; position: relative; }
+  .chart > header { position: absolute; right: 74px; top: 0; z-index: 1; border: 0; padding: 0; min-height: 26px; pointer-events: none; }
+  .chart > header > :not(.trend) { display: none; }
+  .canvas canvas { touch-action: none; }
+  #ohlc { display: none; }
+  .chart.touch #ohlc { display: block; }
+  .chart.touch > header { display: none; }
+  .app[data-view=trade] #deskTabs, #deskTabs [data-v=order] { display: none; }
+  #order { padding: 7px 8px; display: grid; grid-template-columns: minmax(0, 1fr) 112px; gap: 6px; }
+  #order > * { grid-column: 1 / -1; }
+  #order:not(.no-stop) .lev { grid-column: 1; }
+  #order .field.stop { grid-column: 2; grid-template-columns: 1fr; }
+  #order .stop label { display: none; }
+  #stop { padding: 0 4px; font-size: 16px; }
+  #order .field { margin: 0; display: grid; grid-template-columns: 44px minmax(0, 1fr); align-items: center; }
+  #order .field > :is(span, label) { margin: 0; font-size: 0; }
+  #order .field > :is(span, label)::before { content: attr(data-m); font-size: 12px; }
+  /* Montant fixe : le champ prend la place du libellé */
+  #fixed { order: -1; margin: 0; }
+  #order .size.custom { grid-template-columns: 96px minmax(0, 1fr); gap: 6px; }
+  .size.custom > span { display: none; }
+  #order.no-stop .stop { display: none; }
+  .seg button { padding: 0 4px; }
+  .lines { margin: 0; }
+  #order .lines { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; font-size: 12px; line-height: 1.25; height: 30px; }
+  #order .lines div { display: block; padding: 0; }
+  #why { min-height: 30px; margin: 0; display: none; place-content: center; text-align: center; }
+  #order.err #why { display: grid; }
+  #order.err .lines { display: none; }
+  .trade button { min-height: 54px; font-size: 18px; }
+
+  /* Vues Positions, Gestion, News */
   .firm { flex-direction: column; }
   .firm svg { width: 100%; border: 0; border-bottom: 1px solid var(--line); }
   .firm .body { width: 100%; }
+  .kpis div { padding: 5px 9px; } .kpis dd { font-size: 14px; }
+  .kpis div:nth-child(4) { border-left: 0; } .kpis div:nth-child(n+4) { border-top: 1px solid var(--line); }
+  .scroll { max-height: none; overflow: visible; }
+  .book { min-height: 0; }
+  .app[data-view=manage] #deskTabs { position: sticky; top: 0; z-index: 2; background: var(--panel); border-radius: 6px 6px 0 0; }
+  #deskTabs button { flex: 1; min-height: 44px; }
   .staff button { min-height: 40px; }
+
   /* Le tableau devient une pile de fiches lisibles */
   .pos thead { display: none; }
   .pos tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 8px; padding: 10px 12px; border-top: 1px solid var(--line); }
@@ -257,21 +327,56 @@ dialog .row { justify-content: flex-end; }
   .pos td:last-child { grid-column: 1 / -1; }
   .pos td:last-child::before { display: none; }
   .pos td button, .pos td select { width: 100%; min-height: 40px; }
+
+  /* Onglets fixes */
+  .nav { display: grid; grid-template-columns: repeat(4, 1fr); position: fixed; z-index: 10; left: 0; right: 0; bottom: 0;
+    height: calc(var(--nav) + env(safe-area-inset-bottom)); padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    background: var(--panel); border-top: 1px solid var(--line-strong); }
+  .nav button { background: none; border: 0; border-radius: 0; color: var(--muted); font-size: 12px; font-weight: 600; padding: 0; display: grid; justify-items: center; align-content: center; gap: 2px; box-shadow: inset 0 2px transparent; }
+  .nav button[aria-pressed=true] { color: var(--active-ink); box-shadow: inset 0 2px var(--active); }
+  .nav svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .nav i { position: relative; display: block; height: 22px; }
+  .nav em { position: absolute; left: 16px; top: -4px; min-width: 18px; padding: 0 4px; border-radius: 9px; background: var(--active); color: #04101f; font: 700 12px/18px var(--mono); text-align: center; }
+  .nav em.warn { background: var(--warn); } .nav em.down { background: var(--down); }
+  .nav em.pip { min-width: 9px; width: 9px; height: 9px; padding: 0; left: 20px; top: -1px; }
+
+  /* Les notifications ne recouvrent jamais les boutons d'ordre */
+  #toasts { top: calc(env(safe-area-inset-top) + 146px); bottom: auto; left: 12px; right: 12px; width: auto; }
+  .toast { padding: 7px 11px; }
+}
+@media (max-width: 350px) {
+  #order .size.custom { grid-template-columns: 68px minmax(0, 1fr); }
+  .size.custom button { padding: 0 2px; font-size: 13px; }
+}
+/* Téléphone en paysage : graphique à gauche, ordre à droite */
+@media (max-width: 768px) and (max-height: 480px) {
+  :root { --nav: 44px; }
+  .nav button { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 0; }
+  #toasts { right: 332px; }
+  .trade small { display: none; }
+  #order .size.custom { grid-template-columns: 72px minmax(0, 1fr); }
+  #order .field:not(.custom):not(.stop) { grid-template-columns: 38px minmax(0, 1fr); }
+  .app[data-view=trade] .cols { display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 310px; }
+  .app[data-view=trade] .desk { grid-area: 1 / 2 / 3 / 3; align-self: start; }
+  .app[data-view=trade] .market { grid-area: 1 / 1; } .app[data-view=trade] .chart { grid-area: 2 / 1; }
+  #order { padding: 4px 8px; gap: 4px; } #order button, #order select, #order input { min-height: 34px; }
+  #order .trade button { min-height: 44px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition: none !important; } }
 </style>
 </head>
 <body>
-<div class="app">
+<div class="app" id="app" data-view="trade">
   <header class="top">
     <h1><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 3v14M10 1v16M16 5v13" stroke="#93A0B4"/><path fill="#EF4444" d="M2 6h4v7H2z"/><path fill="#10B981" d="M8 4h4v9H8zM14 8h4v6h-4z"/></svg>Desk Tycoon</h1>
     <div class="clock"><span class="muted" id="day"></span><b class="num" id="time"></b></div>
     <div class="grow"></div>
     <div class="row speed">
-      <button id="pause" title="Barre d'espace"></button>
+      <button id="pause" title="Barre d'espace"><span id="pauseIcon" aria-hidden="true"></span> <span class="txt" id="pauseText"></span></button>
       <div class="seg" id="speeds" role="group" aria-label="Vitesse"><button data-v="1">x1</button><button data-v="2">x2</button><button data-v="5">x5</button></div>
     </div>
-    <div class="row"><button id="sound"></button><button id="reset">Réinitialiser</button></div>
+    <div class="mini"><span>Equity<b class="num" id="mEquity"></b></span><span>Cash<b class="num" id="mCash"></b></span></div>
+    <div class="row tools"><button id="sound"></button><button id="reset">Réinitialiser</button></div>
   </header>
 
   <section class="wire panel" id="wire" aria-label="Dernière dépêche">
@@ -326,12 +431,12 @@ dialog .row { justify-content: flex-end; }
       <section class="panel desk">
         <header class="tabs" id="deskTabs"><button data-v="order">Ordre</button><button data-v="team">Équipe</button><button data-v="office">Bureau</button><button data-v="upgrades">Upgrades</button></header>
         <div class="body" id="order">
-          <div class="field"><span>Taille (part du cash libre)</span>
+          <div class="field size"><span data-m="Taille">Taille (part du cash libre)</span>
             <div class="seg" id="sizes" role="group" aria-label="Taille"><button data-v="10">10%</button><button data-v="25">25%</button><button data-v="50">50%</button><button data-v="100">MAX</button><button data-v="fixed">Fixe</button></div>
             <input id="fixed" class="num" type="number" inputmode="decimal" min="10" step="50" aria-label="Montant fixe en euros" placeholder="Montant en €">
           </div>
-          <div class="field"><span>Effet de levier</span><div class="seg" id="levs" role="group" aria-label="Levier"><button data-v="1">x1</button><button data-v="2">x2</button><button data-v="5">x5</button><button data-v="10">x10</button></div></div>
-          <div class="field"><label for="stop">Stop-loss (perte max, en % de la marge)</label><select id="stop"></select></div>
+          <div class="field lev"><span data-m="Levier">Effet de levier</span><div class="seg" id="levs" role="group" aria-label="Levier"><button data-v="1">x1</button><button data-v="2">x2</button><button data-v="5">x5</button><button data-v="10">x10</button></div></div>
+          <div class="field stop"><label for="stop" data-m="Stop">Stop-loss (perte max, en % de la marge)</label><select id="stop"></select></div>
           <dl class="lines">
             <div><dt>Marge engagée</dt><dd class="num" id="oMargin"></dd></div>
             <div><dt>Exposition</dt><dd class="num" id="oExpo"></dd></div>
@@ -371,6 +476,13 @@ dialog .row { justify-content: flex-end; }
     </div>
   </main>
 </div>
+
+<nav class="nav" id="nav" aria-label="Navigation">
+  <button data-v="trade"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v4M7 15v5M17 4v5M17 17v3M4.500 7h5v8h-5zM14.500 9h5v8h-5z"/></svg></i>Trade</button>
+  <button data-v="positions"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg><em id="nPos" hidden></em></i>Positions</button>
+  <button data-v="manage"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V5l9-2v18M13 9h7v12M2 21h20M8 8v.01M8 12v.01M8 16v.01M17 13v.01M17 17v.01"/></svg><em class="pip" id="nManage" hidden></em></i>Gestion</button>
+  <button data-v="news"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h13v14H6a2 2 0 0 1-2-2zM17 9h3v8a2 2 0 0 1-2 2M7 9h7M7 12.500h7M7 16h4"/></svg></i>News</button>
+</nav>
 
 <div id="redAlert"></div>
 <div id="toasts" role="status" aria-live="polite"></div>
@@ -461,27 +573,28 @@ const INVESTORS = ['Un family office', 'Une caisse de retraite', 'Un entrepreneu
 const MONTHS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
 
 /* fx : force et sens par actif · vol : multiplicateur de volatilité
+   short : titre pour l'écran mobile
    rand : sens tiré au sort, le titre ne permet pas de le deviner */
 const NEWS = [
-  { cat: 'Macro', txt: 'Annonce de taux de la banque centrale : forte volatilité', fx: { TECH: 1.2, INDEX: 1.1 }, vol: 2.6, rand: true },
-  { cat: 'Macro', txt: 'Inflation inférieure aux attentes : les marchés respirent', fx: { TECH: 1, INDEX: 1 }, vol: 1.5 },
-  { cat: 'Macro', txt: 'Inflation au-dessus du consensus : craintes de resserrement', fx: { TECH: -1.1, INDEX: -1 }, vol: 1.7 },
-  { cat: 'Macro', txt: 'Crise de liquidité : pression vendeuse généralisée', fx: { INDEX: -1.4, TECH: -1.2, WHEAT: -0.5 }, vol: 2.2 },
-  { cat: 'Macro', txt: "Chiffres de l'emploi solides en zone euro", fx: { INDEX: 0.9, TECH: 0.4 }, vol: 1.3 },
-  { cat: 'Macro', txt: 'Accord commercial signé entre grandes puissances', fx: { INDEX: 1, TECH: 0.7 }, vol: 1.4 },
-  { cat: 'Marché', txt: "Expiration d'options : volumes agités, direction incertaine", fx: { INDEX: 0, TECH: 0 }, vol: 2 },
-  { cat: 'Tech', txt: 'Résultats records dans la Tech : NovaTech dépasse les prévisions', fx: { TECH: 1.4, INDEX: 0.3 }, vol: 1.8 },
-  { cat: 'Tech', txt: "NovaTech visée par une enquête antitrust", fx: { TECH: -1.3 }, vol: 1.8 },
-  { cat: 'Tech', txt: 'NovaTech dévoile une puce de nouvelle génération', fx: { TECH: 1.1 }, vol: 1.6 },
-  { cat: 'Tech', txt: 'Panne mondiale des services cloud de NovaTech', fx: { TECH: -1.1 }, vol: 1.9 },
-  { cat: 'Tech', txt: "Rumeurs d'OPA autour de NovaTech, démentis contradictoires", fx: { TECH: 1.4 }, vol: 2.4, rand: true },
-  { cat: 'Météo', txt: 'Sécheresse majeure : flambée du Blé', fx: { WHEAT: 1.5 }, vol: 1.8 },
-  { cat: 'Météo', txt: 'Pluies abondantes sur les plaines céréalières', fx: { WHEAT: -1 }, vol: 1.4 },
-  { cat: 'Météo', txt: 'Gel tardif : les récoltes de blé menacées', fx: { WHEAT: 1.2 }, vol: 1.7 },
-  { cat: 'Matières', txt: 'Récolte de blé record annoncée', fx: { WHEAT: -1.3 }, vol: 1.6 },
-  { cat: 'Matières', txt: 'Rapport mensuel sur les stocks mondiaux de céréales', fx: { WHEAT: 1.2 }, vol: 2.1, rand: true },
-  { cat: 'Géopolitique', txt: 'Ports céréaliers bloqués : exportations suspendues', fx: { WHEAT: 1.4, INDEX: -0.6 }, vol: 2 },
-  { cat: 'Géopolitique', txt: 'Corridor céréalier rouvert après négociations', fx: { WHEAT: -1.2, INDEX: 0.4 }, vol: 1.6 },
+  { cat: 'Macro', short: "Banque centrale : taux", txt: 'Annonce de taux de la banque centrale : forte volatilité', fx: { TECH: 1.2, INDEX: 1.1 }, vol: 2.6, rand: true },
+  { cat: 'Macro', short: "Inflation en baisse", txt: 'Inflation inférieure aux attentes : les marchés respirent', fx: { TECH: 1, INDEX: 1 }, vol: 1.5 },
+  { cat: 'Macro', short: "Inflation en hausse", txt: 'Inflation au-dessus du consensus : craintes de resserrement', fx: { TECH: -1.1, INDEX: -1 }, vol: 1.7 },
+  { cat: 'Macro', short: "Crise de liquidité", txt: 'Crise de liquidité : pression vendeuse généralisée', fx: { INDEX: -1.4, TECH: -1.2, WHEAT: -0.5 }, vol: 2.2 },
+  { cat: 'Macro', short: "Emploi solide en Europe", txt: "Chiffres de l'emploi solides en zone euro", fx: { INDEX: 0.9, TECH: 0.4 }, vol: 1.3 },
+  { cat: 'Macro', short: "Accord commercial signé", txt: 'Accord commercial signé entre grandes puissances', fx: { INDEX: 1, TECH: 0.7 }, vol: 1.4 },
+  { cat: 'Marché', short: "Expiration d'options", txt: "Expiration d'options : volumes agités, direction incertaine", fx: { INDEX: 0, TECH: 0 }, vol: 2 },
+  { cat: 'Tech', short: "NovaTech : résultats records", txt: 'Résultats records dans la Tech : NovaTech dépasse les prévisions', fx: { TECH: 1.4, INDEX: 0.3 }, vol: 1.8 },
+  { cat: 'Tech', short: "NovaTech : enquête antitrust", txt: "NovaTech visée par une enquête antitrust", fx: { TECH: -1.3 }, vol: 1.8 },
+  { cat: 'Tech', short: "NovaTech : nouvelle puce", txt: 'NovaTech dévoile une puce de nouvelle génération', fx: { TECH: 1.1 }, vol: 1.6 },
+  { cat: 'Tech', short: "NovaTech : panne du cloud", txt: 'Panne mondiale des services cloud de NovaTech', fx: { TECH: -1.1 }, vol: 1.9 },
+  { cat: 'Tech', short: "NovaTech : rumeurs d’OPA", txt: "Rumeurs d'OPA autour de NovaTech, démentis contradictoires", fx: { TECH: 1.4 }, vol: 2.4, rand: true },
+  { cat: 'Météo', short: "Sécheresse majeure", txt: 'Sécheresse majeure : flambée du Blé', fx: { WHEAT: 1.5 }, vol: 1.8 },
+  { cat: 'Météo', short: "Pluies abondantes", txt: 'Pluies abondantes sur les plaines céréalières', fx: { WHEAT: -1 }, vol: 1.4 },
+  { cat: 'Météo', short: "Gel tardif", txt: 'Gel tardif : les récoltes de blé menacées', fx: { WHEAT: 1.2 }, vol: 1.7 },
+  { cat: 'Matières', short: "Récolte de blé record", txt: 'Récolte de blé record annoncée', fx: { WHEAT: -1.3 }, vol: 1.6 },
+  { cat: 'Matières', short: "Stocks de céréales", txt: 'Rapport mensuel sur les stocks mondiaux de céréales', fx: { WHEAT: 1.2 }, vol: 2.1, rand: true },
+  { cat: 'Géopolitique', short: "Ports céréaliers bloqués", txt: 'Ports céréaliers bloqués : exportations suspendues', fx: { WHEAT: 1.4, INDEX: -0.6 }, vol: 2 },
+  { cat: 'Géopolitique', short: "Corridor céréalier rouvert", txt: 'Corridor céréalier rouvert après négociations', fx: { WHEAT: -1.2, INDEX: 0.4 }, vol: 1.6 },
 ];
 
 const UPGRADES = [
@@ -633,8 +746,8 @@ function stepNews() {
     state.effects.push({ asset: k, shock: move * CFG.newsShock, drift: move * (1 - CFG.newsShock) / dur, vol: n.vol, left: dur });
     const c = state.assets[k].candles; c[c.length - 1].n = 1; // repère sur le graphique
   }
-  state.news.unshift({ cat: n.cat, txt: n.txt, hint: n.hint, start: state.tick, dur });
-  state.news.length = Math.min(state.news.length, 25);
+  state.news.unshift({ cat: n.cat, txt: n.txt, hint: n.hint, px: Object.fromEntries(Object.keys(n.fx).map(k => [k, state.assets[k].price])), start: state.tick, dur });
+  state.news.length = Math.min(state.news.length, 200);
   scheduleNews();
   dirty.news = true;
   sound('news');
@@ -1134,7 +1247,7 @@ function drawChart() {
   view.forEach((c, i) => { if (c.n) { const x = X(i); ctx.beginPath(); ctx.moveTo(x - 4, T + h); ctx.lineTo(x + 4, T + h); ctx.lineTo(x, T + h - 7); ctx.fill(); } });
 
   // Cours
-  if (state.ui.chart === 'line') {
+  if (state.ui.chart === 'line' && !mobile.matches) { // le mobile n'affiche que des bougies
     const path = () => { ctx.beginPath(); view.forEach((c, i) => i ? ctx.lineTo(X(i), Y(c.c)) : ctx.moveTo(X(i), Y(c.c))); };
     path(); ctx.lineTo(X(view.length - 1), T + h); ctx.lineTo(X(0), T + h);
     const g = ctx.createLinearGradient(0, T, 0, T + h); g.addColorStop(0, 'rgba(59,130,246,.28)'); g.addColorStop(1, 'rgba(59,130,246,0)');
@@ -1211,7 +1324,7 @@ function press(group, value) { for (const b of $(group).querySelectorAll('button
 function toast(text, kind = '', ms = 3500) {
   const box = $('toasts'), t = h('div', { className: 'toast ' + kind, textContent: text });
   box.append(t);
-  while (box.children.length > (window.innerWidth <= 720 ? 2 : 4)) box.firstChild.remove();
+  while (box.children.length > (mobile.matches ? 2 : 4)) box.firstChild.remove();
   setTimeout(() => t.remove(), ms);
 }
 
@@ -1230,21 +1343,36 @@ function buildStatic() {
   OFFICES.forEach((o, i) => $('offices').append(card('o-' + i, o.name, `${o.slots} poste${o.slots > 1 ? 's' : ''}, jusqu'à ${eur0(o.aum)} de fonds. Loyer : ${eur0(o.rent)} par mois.${o.rep ? ` Réputation ${o.rep} % requise.` : ''}`, { office: i })));
 }
 
-function stopOptions(sel, value) {
-  sel.replaceChildren(...STOPS.map(v => h('option', { value: String(v), textContent: v ? `-${v} %` : 'Aucun' })));
+function stopOptions(sel, value, prefix = '') {
+  sel.replaceChildren(...STOPS.map(v => h('option', { value: String(v), textContent: v ? `${prefix}-${v} %` : prefix ? 'Sans stop' : 'Aucun' })));
   sel.value = String(value);
+}
+
+/* --- Vue mobile : non sauvegardée, on arrive toujours sur Trade --- */
+const mobile = window.matchMedia('(max-width: 768px)');
+let view = 'trade';
+function setView(v) {
+  view = v;
+  $('app').dataset.view = v;
+  document.querySelector('.cols').scrollTop = 0;
+  dirty.ui = true;
+}
+/** Sous-onglet du panneau de droite. Sur mobile, l'ordre a sa propre vue. */
+function deskTab() {
+  if (!mobile.matches) return state.ui.desk;
+  return view === 'trade' ? 'order' : state.ui.desk === 'order' ? 'team' : state.ui.desk;
 }
 
 /* --- Rendus structurels --- */
 function renderUi() {
   const u = state.ui;
   press('assets', u.asset); press('chartType', u.chart); press('sizes', u.size); press('levs', u.lev);
-  press('bookTabs', u.book); press('deskTabs', u.desk); press('speeds', state.speed);
+  press('bookTabs', u.book); press('deskTabs', deskTab()); press('nav', view); press('speeds', state.speed);
   $('positions').hidden = u.book !== 'positions'; $('log').hidden = u.book !== 'log';
-  for (const t of ['order', 'team', 'office', 'upgrades']) $(t).hidden = u.desk !== t;
-  $('fixed').hidden = u.size !== 'fixed';
+  for (const t of ['order', 'team', 'office', 'upgrades']) $(t).hidden = deskTab() !== t;
+  $('fixed').hidden = u.size !== 'fixed'; $('fixed').parentNode.classList.toggle('custom', u.size === 'fixed');
   setText($('cName'), ASSETS[u.asset].name);
-  setText($('pause'), state.paused ? 'Reprendre' : 'Pause'); $('pause').classList.toggle('on', state.paused);
+  setText($('pauseText'), state.paused ? 'Reprendre' : 'Pause'); setText($('pauseIcon'), state.paused ? '▶︎' : '❚❚'); $('pause').setAttribute('aria-label', state.paused ? 'Reprendre' : 'Pause'); $('pause').classList.toggle('on', state.paused);
   setText($('sound'), state.sound ? 'Son activé' : 'Son coupé'); $('sound').setAttribute('aria-pressed', state.sound);
 }
 
@@ -1252,7 +1380,8 @@ function renderUpgrades() {
   const x10 = $('levs').querySelector('[data-v="10"]');
   x10.disabled = !state.upgrades.lev10; x10.title = state.upgrades.lev10 ? '' : 'À débloquer dans Upgrades';
   const s = $('stop');
-  if (state.upgrades.stop) { s.disabled = false; stopOptions(s, state.ui.stop); }
+  $('order').classList.toggle('no-stop', !state.upgrades.stop);
+  if (state.upgrades.stop) { s.disabled = false; stopOptions(s, state.ui.stop, 'Stop '); }
   else { s.disabled = true; s.replaceChildren(h('option', { textContent: 'Module Stop-Loss requis' })); }
   $('trend').hidden = !state.upgrades.data;
 }
@@ -1285,6 +1414,7 @@ let rowEls = new Map();
 function renderPositions() {
   rowEls = new Map();
   setText($('posCount'), state.positions.length ? String(state.positions.length) : '');
+  setText($('nPos'), String(state.positions.length)); $('nPos').hidden = !state.positions.length;
   const box = $('positions');
   if (!state.positions.length) {
     box.replaceChildren(h('p', { className: 'empty', textContent: 'Aucune position ouverte. Choisissez un actif et une taille, puis LONG si vous pensez que le cours va monter, SHORT s’il va baisser.' }));
@@ -1319,6 +1449,8 @@ function renderLive() {
 
   const big = v => Math.abs(v) >= 1e5 ? eur0(v) : eur(v), bigS = v => Math.abs(v) >= 1e4 ? (v > 0 ? '+' : '') + eur0(v) : eurS(v);
   setNum($('kEquity'), big(acc.equity)); setNum($('kCash'), big(acc.free));
+  const mini = v => Math.abs(v) >= 1e6 ? nfShort.format(v) : eur0(v);
+  setText($('mEquity'), mini(acc.equity)); setText($('mCash'), mini(acc.free));
   setNum($('kDay'), bigS(s.monthPnl), signClass(s.monthPnl));
   setNum($('kBest'), s.best === null ? '—' : bigS(s.best), signClass(s.best));
   setNum($('kWorst'), s.worst === null ? '—' : bigS(s.worst), signClass(s.worst));
@@ -1348,6 +1480,7 @@ function renderLive() {
     b.title = own || can ? '' : `Nécessite ${eur(u.cost + CFG.reserve)} de cash libre (dont ${eur(CFG.reserve)} de réserve)`;
   }
 }
+const nfShort = nf({ style: 'currency', currency: 'EUR', notation: 'compact', maximumFractionDigits: 2 });
 const nf0 = nf({ style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
 
 /* --- Société --- */
@@ -1416,15 +1549,17 @@ function renderFirm(acc) {
     setText(b, i === state.office ? 'Actuel' : own ? 'Quitté' : eur0(o.cost));
   });
   const tab = v => $('deskTabs').querySelector(`[data-v="${v}"]`);
-  tab('team').classList.toggle('dot', canHire); tab('office').classList.toggle('dot', !!next && !officeBlock(state.office + 1, acc.free));
+  const canMove = !!next && !officeBlock(state.office + 1, acc.free);
+  tab('team').classList.toggle('dot', canHire); tab('office').classList.toggle('dot', canMove);
+  $('nManage').hidden = !canHire && !canMove;
 }
 
 function renderOrder() {
   const q = quote();
   setText($('oMargin'), eur(q.margin)); setText($('oExpo'), eur(q.notional)); setText($('oFee'), eur(q.fee));
-  setText($('oFeeL'), `Frais d'ouverture (${num(feeRate() * 100)} %)`);
+  setText($('oFeeL'), mobile.matches ? 'Frais' : `Frais d'ouverture (${num(feeRate() * 100)} %)`);
   $('long').disabled = $('short').disabled = !!q.error;
-  setText($('why'), q.error);
+  setText($('why'), q.error); $('order').classList.toggle('err', !!q.error);
 }
 
 function renderRisk(a) {
@@ -1433,6 +1568,7 @@ function renderRisk(a) {
   const dist = a.exposure > 0 ? Math.max(0, a.equity - mc * a.used) / a.exposure : null;
   const lvl = !a.used ? 0 : a.level < .4 || dist < .02 ? 2 : a.level < .7 || dist < .06 ? 1 : 0;
   const cls = ['up', 'warn', 'down'][lvl], col = ['var(--up)', 'var(--warn)', 'var(--down)'][lvl];
+  $('nPos').className = lvl ? cls : ''; // la pastille mobile vire à l'ambre puis au rouge
   $('riskState').className = 'badge ' + cls; setText($('riskState'), a.used ? ['Sain', 'Tendu', 'Critique'][lvl] : 'Aucune exposition');
   setText($('rHealth'), F.pct0.format(health)); setText($('rUse'), `${eur(a.used)} (${F.pct0.format(use)})`);
   $('gHealth').style.transform = `scaleX(${health})`; $('gHealth').style.backgroundColor = col;
@@ -1442,13 +1578,28 @@ function renderRisk(a) {
   setNum($('rDist'), dist === null ? '—' : dist > 1 ? '> 100 %' : F.pct1.format(dist), a.used ? cls : '');
 }
 
-let wireId = '';
+let wireId = '', wireKey = '';
+/** Une ligne : titre court et flèches. Avec un stagiaire ou l'analyste, la flèche est leur
+ *  prévision ; sinon elle montre la réaction du cours observée depuis la news. */
+function renderWireMobile(soon, p, n, id) {
+  const src = soon ? p : n, dirs = {};
+  if (src) for (const k in src.hint) dirs[k] = soon || hasSignals() ? src.hint[k] : n.px ? Math.sign(Math.round((state.assets[k].price / n.px[k] - 1) * 1e4)) : 0;
+  const key = 'm' + id + JSON.stringify(dirs);
+  if (key === wireKey) return;
+  wireKey = key;
+  const title = soon ? `${p.cat} : dépêche imminente` : n ? NEWS.find(t => t.txt === n.txt)?.short || n.txt : 'En attente de la première dépêche';
+  $('wire').classList.toggle('alert', !!soon);
+  $('wireText').replaceChildren(h('span', { className: 't', textContent: title }), ...Object.keys(dirs).map(k => h('span', {
+    className: 'badge ' + (dirs[k] > 0 ? 'up' : dirs[k] < 0 ? 'down' : 'muted'), textContent: `${k} ${dirs[k] > 0 ? '▲' : dirs[k] < 0 ? '▼' : '–'}` })));
+  if (wireId !== id) { wireId = id; replay($('wireText'), 'slide'); }
+}
 function renderWire() {
   const p = state.pending, n = state.news[0], wire = $('wire');
   const soon = state.upgrades.analyst && p && p.at - state.tick <= CFG.previewTicks;
   const id = soon ? 'p' + p.at : n ? 'n' + n.start : 'none';
-  if (id !== wireId) {
-    wireId = id;
+  if (mobile.matches) renderWireMobile(soon, p, n, id);
+  else if (id !== wireId) {
+    wireId = wireKey = id;
     wire.classList.toggle('alert', !!soon);
     setText($('wireKind'), soon ? 'Scanner' : n ? n.cat : 'Dépêches');
     if (soon) $('wireText').replaceChildren(`Dépêche ${p.cat} imminente. `, ...hintBadges(p.hint).flatMap(b => [b, ' ']));
@@ -1497,7 +1648,7 @@ function readFixed() { const v = $('fixed').valueAsNumber; state.ui.fixed = isNu
 function reset() {
   startNewGame(state.sound);
   for (const k of KEYS) assetEls[k].last = 0;
-  warned = false; wireId = ''; acc = 0; shown = null; $('fixed').value = state.ui.fixed;
+  warned = false; wireId = wireKey = ''; setView('trade'); acc = 0; shown = null; $('fixed').value = state.ui.fixed;
   for (const k in dirty) dirty[k] = true;
   save();
 }
@@ -1507,6 +1658,9 @@ function bindEvents() {
   onGroup('chartType', v => { state.ui.chart = v; });
   onGroup('sizes', v => { state.ui.size = v; if (v === 'fixed') setTimeout(() => $('fixed').focus(), 50); });
   onGroup('levs', v => { state.ui.lev = Number(v); });
+  onGroup('nav', setView);
+  $('wire').addEventListener('click', () => { if (mobile.matches) setView('news'); });
+  mobile.addEventListener('change', () => { wireId = wireKey = ''; dirty.ui = true; });
   onGroup('bookTabs', v => { state.ui.book = v; });
   onGroup('deskTabs', v => { state.ui.desk = v; });
   onGroup('speeds', v => { state.speed = Number(v); state.paused = false; });
@@ -1540,8 +1694,8 @@ function bindEvents() {
   $('dlgOver').addEventListener('close', () => { if (isBankrupt()) checkBankrupt(); });
   $('overYes').onclick = () => { reset(); $('dlgOver').close(); };
 
-  canvas.addEventListener('pointermove', e => { hoverX = e.offsetX; dirty.chart = true; });
-  canvas.addEventListener('pointerleave', () => { hoverX = null; dirty.chart = true; });
+  canvas.addEventListener('pointermove', e => { hoverX = e.offsetX; canvas.closest('.chart').classList.add('touch'); dirty.chart = true; });
+  canvas.addEventListener('pointerleave', () => { hoverX = null; canvas.closest('.chart').classList.remove('touch'); dirty.chart = true; });
   document.addEventListener('pointerdown', unlockAudio); document.addEventListener('keydown', unlockAudio);
   // Après un clic souris, on rend le focus : Espace doit mettre en pause, pas répéter un ordre
   document.addEventListener('click', e => { if (e.detail > 0) e.target.closest?.('button')?.blur(); });

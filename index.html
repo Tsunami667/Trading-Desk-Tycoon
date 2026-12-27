@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Desk Tycoon</title>
-<meta name="claude:search" content="Jeu de simulation de salle de marché en français, façon terminal financier sombre. Le joueur gère 10 000 € de capital fictif, ouvre des positions LONG ou SHORT avec levier sur trois actifs inventés, réagit aux news, surveille son risque de margin call et achète des upgrades pour son desk. Trading game, tycoon, simulateur de trading.">
+<meta name="claude:search" content="Jeu de simulation de salle de marché en français, façon terminal financier sombre. Le joueur gère 10 000 € de capital fictif, ouvre des positions LONG ou SHORT avec levier sur trois actifs inventés, réagit aux news, surveille son risque de margin call et recrute une équipe, attire des investisseurs et agrandit ses bureaux. Trading game, tycoon, simulateur de trading.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0B0E14">
 <!-- Installation sur l'écran d'accueil : facultatif, le jeu fonctionne aussi sans ces fichiers -->
@@ -71,7 +71,7 @@ input, select { background: var(--bg); border: 1px solid var(--line); border-rad
 .wire .kind { font-weight: 700; color: var(--active-ink); flex: none; }
 .wire.alert .kind, .wire.alert #wireText { color: var(--warn); }
 #wireText.slide { animation: slide .35s ease-out; }
-#wireBar { position: absolute; left: 0; bottom: 0; height: 2px; width: 100%; background: var(--active); transform-origin: left; transform: scaleX(0); }
+#wireBar { position: absolute; left: 0; bottom: 0; height: 2px; width: 100%; background: var(--active); transform-origin: left; transform: scaleX(0); transition: transform .3s linear; }
 @keyframes slide { from { transform: translateX(40px); opacity: 0; } }
 
 /* Statistiques */
@@ -85,8 +85,10 @@ input, select { background: var(--bg); border: 1px solid var(--line); border-rad
 /* Trois colonnes */
 .cols { display: grid; gap: 8px; grid-template-columns: 264px minmax(0, 1fr) 316px; min-height: 0; }
 .col { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
-.col.right { overflow-y: auto; }
-.col.right > .panel { flex: none; }
+.col.side { overflow-y: auto; }
+.col.side > .panel:not(.news) { flex: none; }
+#deskTabs { justify-content: space-between; }
+#deskTabs button { padding: 0 7px; }
 
 /* Actifs */
 .asset { display: grid; grid-template-columns: 1fr auto; gap: 1px 8px; width: 100%; text-align: left; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; padding: 9px 12px; box-shadow: inset 3px 0 transparent; }
@@ -100,6 +102,23 @@ input, select { background: var(--bg); border: 1px solid var(--line); border-rad
 .flash-up { animation: fu .45s ease-out; } .flash-down { animation: fd .45s ease-out; }
 @keyframes fu { from { background: rgba(16,185,129,.5); } }
 @keyframes fd { from { background: rgba(239,68,68,.5); } }
+
+/* Votre société : scène du bureau, réputation, fonds géré */
+.firm svg { display: block; width: 100%; border-bottom: 1px solid var(--line); border-radius: 5px 5px 0 0; }
+.firm .body { padding: 9px 12px; }
+.firm .gauge { height: 6px; margin: 3px 0 7px; }
+.scr { animation: blink 3s infinite; }
+@keyframes blink { 50% { opacity: .55; } }
+.fl { font: 700 9px var(--mono); animation: float 1.6s ease-out forwards; }
+@keyframes float { from { opacity: 1; } to { opacity: 0; transform: translateY(-16px); } }
+#goal { font-size: 12px; margin-top: 5px; }
+.sub { padding: 9px 12px; font-size: 12px; color: var(--muted); border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; }
+.staff { display: grid; grid-template-columns: 1fr auto auto; gap: 0 10px; align-items: center; padding: 7px 12px; border-bottom: 1px solid var(--line); font-size: 13px; }
+.staff small { display: block; color: var(--muted); font-size: 12px; }
+.staff button { font-size: 12px; min-height: 30px; }
+.ledger { padding: 10px 12px; }
+.ledger div:last-child { border-top: 1px solid var(--line); margin-top: 4px; padding-top: 5px; font-weight: 700; }
+.dot::after { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--active); margin-left: 5px; vertical-align: 2px; }
 
 /* Fil d'actualités */
 .news { flex: 1; min-height: 120px; }
@@ -196,6 +215,9 @@ dialog .row { justify-content: flex-end; }
   .cols { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
   .col { display: contents; }
   .market, .chart, .book { grid-column: 1 / -1; }
+  .firm { grid-column: 1 / -1; order: 0; flex-direction: row; align-items: stretch; }
+  .firm svg { width: 52%; border: 0; border-right: 1px solid var(--line); border-radius: 5px 0 0 5px; align-self: center; }
+  .firm .body { flex: 1; align-self: center; }
   .market { order: 1; } .chart { order: 2; height: 380px; } .desk { order: 3; } .risk { order: 4; }
   .book { order: 5; } .news { order: 6; grid-column: 1 / -1; }
   .market > header { display: none; }
@@ -221,6 +243,10 @@ dialog .row { justify-content: flex-end; }
   .asset .num { text-align: left; } .asset small.name { display: none; }
   .asset .price { justify-self: start; margin: 0 -3px; }
   .chart { height: 350px; }
+  .firm { flex-direction: column; }
+  .firm svg { width: 100%; border: 0; border-bottom: 1px solid var(--line); }
+  .firm .body { width: 100%; }
+  .staff button { min-height: 40px; }
   /* Le tableau devient une pile de fiches lisibles */
   .pos thead { display: none; }
   .pos tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 8px; padding: 10px 12px; border-top: 1px solid var(--line); }
@@ -255,14 +281,26 @@ dialog .row { justify-content: flex-end; }
   <dl class="kpis panel">
     <div><dt>Equity totale</dt><dd class="num" id="kEquity"></dd></div>
     <div><dt>Cash libre</dt><dd class="num" id="kCash"></dd></div>
-    <div><dt>PnL réalisé du jour</dt><dd class="num" id="kDay"></dd></div>
+    <div><dt>PnL réalisé du mois</dt><dd class="num" id="kDay"></dd></div>
     <div><dt>Meilleur trade</dt><dd class="num" id="kBest"></dd></div>
     <div><dt>Pire trade</dt><dd class="num" id="kWorst"></dd></div>
     <div><dt>Winrate</dt><dd class="num" id="kWin"></dd></div>
   </dl>
 
   <main class="cols">
-    <div class="col">
+    <div class="col side">
+      <section class="panel firm" aria-label="Votre société">
+        <svg id="scene" viewBox="0 0 264 118" role="img"></svg>
+        <div class="body">
+          <div class="pair"><span class="muted">Réputation</span><b class="num" id="fRep"></b></div>
+          <div class="gauge"><i id="gRep"></i></div>
+          <div class="pair"><span class="muted">Fonds géré (AUM)</span><b class="num" id="fAum"></b></div>
+          <div class="pair"><span class="muted">Frais de gestion</span><span class="num up" id="fFees"></span></div>
+          <div class="pair"><span class="muted">Loyer et salaires</span><span class="num down" id="fCosts"></span></div>
+          <div class="gauge" title="Temps avant la prochaine échéance"><i id="gMonth"></i></div>
+          <p class="muted" id="goal"></p>
+        </div>
+      </section>
       <section class="panel market"><header><h2>Marchés</h2></header><div id="assets"></div></section>
       <section class="panel news"><header><h2>Fil d'actualités</h2></header><div class="scroll" id="news"></div></section>
     </div>
@@ -284,9 +322,9 @@ dialog .row { justify-content: flex-end; }
       </section>
     </div>
 
-    <div class="col right">
+    <div class="col side">
       <section class="panel desk">
-        <header class="tabs" id="deskTabs"><button data-v="order">Ordre</button><button data-v="upgrades">Upgrades du desk <span class="num" id="upCount"></span></button></header>
+        <header class="tabs" id="deskTabs"><button data-v="order">Ordre</button><button data-v="team">Équipe</button><button data-v="office">Bureau</button><button data-v="upgrades">Upgrades</button></header>
         <div class="body" id="order">
           <div class="field"><span>Taille (part du cash libre)</span>
             <div class="seg" id="sizes" role="group" aria-label="Taille"><button data-v="10">10%</button><button data-v="25">25%</button><button data-v="50">50%</button><button data-v="100">MAX</button><button data-v="fixed">Fixe</button></div>
@@ -301,6 +339,20 @@ dialog .row { justify-content: flex-end; }
           </dl>
           <div class="trade"><button id="long">LONG<small>Acheter</small></button><button id="short">SHORT<small>Vendre à découvert</small></button></div>
           <p id="why" role="status"></p>
+        </div>
+        <div id="team">
+          <p class="sub"><span>Postes occupés</span><span class="num" id="tSlots"></span></p>
+          <div id="roster"></div><div id="roles"></div>
+        </div>
+        <div id="office">
+          <div id="offices"></div>
+          <dl class="lines ledger" id="ledger">
+            <div><dt>Trading (mois en cours)</dt><dd class="num" id="lTrade"></dd></div>
+            <div><dt>Traders juniors</dt><dd class="num" id="lTeam"></dd></div>
+            <div><dt>Frais de gestion</dt><dd class="num" id="lFees"></dd></div>
+            <div><dt>Loyer et salaires à venir</dt><dd class="num" id="lCosts"></dd></div>
+            <div><dt>Résultat estimé</dt><dd class="num" id="lNet"></dd></div>
+          </dl>
         </div>
         <div id="upgrades"></div>
       </section>
@@ -343,11 +395,11 @@ dialog .row { justify-content: flex-end; }
    ============================================================ */
 const CFG = {
   startCash: 10000,
-  dt: 0.25,              // un tick = 0,25 s de marché à x1
-  ticksPerCandle: 8,     // une bougie = 2 s à x1
+  tickSeconds: 1,        // x1 = 1 tick/s, x2 = 2 ticks/s, x5 = 5 ticks/s
+  ticksPerCandle: 5,     // une bougie = 5 s à x1
   candles: 100,
-  ticksPerDay: 1020,     // une séance 09:00-17:30 = 4 min 15 s à x1
-  minutesPerTick: 0.5,
+  ticksPerDay: 2,
+  ticksPerMonth: 60,     // un mois de 30 jours = 60 s à x1
   fee: 0.001,
   marginCall: 0.15,      // seuil equity / marge utilisée
   marginCallAnalyst: 0.10,
@@ -356,23 +408,57 @@ const CFG = {
   bankruptBelow: 100,
   reserve: 500,          // cash à conserver après l'achat d'un upgrade
   clickGuard: 250,       // ms entre deux ordres
-  newsMin: 60, newsMax: 120,       // 15 à 30 s
-  effectMin: 20, effectMax: 48,    // 5 à 12 s
-  previewTicks: 16,      // préavis de l'analyste : 4 s
+  newsMin: 25, newsMax: 45,        // une news toutes les 25 à 45 s à x1
+  effectMin: 10, effectMax: 18,    // effet de 10 à 18 s à x1
+  newsShock: 0.15,       // part du mouvement immédiate, le reste s'étale sur l'effet
+  maxTickMove: 0.012,    // garde-fou : jamais plus de 1,2 % en un tick
+  previewTicks: 4,       // préavis de l'analyste : 4 s
   newsFlip: 0.18,        // le marché prend parfois la news à contre-pied
   analystAccuracy: 0.85,
   saveEvery: 5000,
 };
 const SAVE_KEY = 'desk-tycoon-v1';
 
-/* vol : volatilité par racine de seconde · beta : part de bruit commune au marché
+/* Toutes les valeurs s'entendent par tick.
+   vol : volatilité · beta : part de bruit commune au marché
    revert : force de rappel vers l'ancre · news : amplitude d'une news de force 1 */
 const ASSETS = {
-  TECH:  { name: 'NovaTech Corp',  base: 184.5, vol: 0.0016, beta: 0.35, revert: 0.0008, regime: 0.00022, cycle: 0,     news: 0.018 },
-  WHEAT: { name: 'Contrat Blé',    base: 226.8, vol: 0.0011, beta: 0,    revert: 0.02,   regime: 0,       cycle: 0.035, news: 0.017 },
-  INDEX: { name: 'EuroCore 50',    base: 4985,  vol: 0.0006, beta: 0.6,  revert: 0.002,  regime: 0.00004, cycle: 0,     news: 0.007 },
+  TECH:  { name: 'NovaTech Corp',  base: 184.5, vol: 0.0007,  beta: 0.35, revert: 0.0003, regime: 0.0001,  cycle: 0,     news: 0.018 },
+  WHEAT: { name: 'Contrat Blé',    base: 226.8, vol: 0.0005,  beta: 0,    revert: 0.006,  regime: 0,       cycle: 0.035, news: 0.017 },
+  INDEX: { name: 'EuroCore 50',    base: 4985,  vol: 0.00027, beta: 0.6,  revert: 0.0005, regime: 0.00002, cycle: 0,     news: 0.007 },
 };
 const KEYS = Object.keys(ASSETS);
+
+/* --- Gestion de la société --- */
+const FIRM = {
+  startRep: 20,
+  feeMonthly: 0.01,      // frais de gestion : 1 % de l'AUM par mois
+  feeEvery: 10,          // versés tous les 10 ticks
+  teamEvery: 5,          // les traders juniors soldent leur book tous les 5 ticks
+  investorMin: 14, investorMax: 24,
+  repWin: 0.8, repWinMax: 2.5,     // points par % d'equity gagné, plafonnés par trade
+  repLoss: 0.5, repLossMax: 2,
+  repCleanMonth: 2,      // mois de trading gagnant et sans margin call
+  repMarginCall: 15, repMarginCallRM: 9,
+  callOutflow: 0.25,     // part de l'AUM retirée après un margin call
+  repUnpaid: 10,
+  rmLevel: 0.30, rmCooldown: 15,   // le Risk Manager coupe la moitié de la pire position
+};
+/* aum : fonds maximum que ce standing peut attirer · boost : gains des traders juniors */
+const OFFICES = [
+  { name: "Chambre d'étudiant", cost: 0,     rep: 0,  rent: 200,   slots: 1,  aum: 60e3,  boost: 1 },
+  { name: 'Coworking',          cost: 6000,  rep: 40, rent: 900,   slots: 4,  aum: 500e3, boost: 1.4 },
+  { name: 'Tour financière',    cost: 75000, rep: 70, rent: 12000, slots: 10, aum: 6e6,   boost: 2.5 },
+];
+const ROLES = {
+  quant:  { name: 'Stagiaire Quant', color: '#7DB0FF', cost: 300,  salary: 150, max: 3, desc: 'Signal probable sur chaque news à sa sortie, plus fiable à chaque recrue. Réduit de 12 % les pertes des traders juniors.' },
+  trader: { name: 'Trader Junior',   color: '#10B981', cost: 1200, salary: 350, max: 6, desc: 'Trade seul : petits gains ou pertes toutes les 5 s. Plus rentable dans de meilleurs bureaux.' },
+  risk:   { name: 'Risk Manager',    color: '#F59E0B', cost: 2000, salary: 500, max: 2, desc: 'Appel de marge abaissé de 3 points, coupe la moitié de la pire position si la marge se tend. +1 réputation par mois.' },
+};
+const TRADER = { mean: 40, sd: 85 }; // par trader, toutes les 5 s
+const FIRST_NAMES = ['Inès', 'Hugo', 'Maya', 'Léon', 'Sofia', 'Noé', 'Awa', 'Tom', 'Lina', 'Karim', 'Jade', 'Émile', 'Nora', 'Sacha', 'Yuki', 'Paul'];
+const INVESTORS = ['Un family office', 'Une caisse de retraite', 'Un entrepreneur', 'Une mutuelle régionale', "Un club d'investisseurs", 'Une fondation', 'Un ancien camarade de promo', 'Un fonds de fonds'];
+const MONTHS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
 
 /* fx : force et sens par actif · vol : multiplicateur de volatilité
    rand : sens tiré au sort, le titre ne permet pas de le deviner */
@@ -403,7 +489,7 @@ const UPGRADES = [
   { id: 'broker',  cost: 2500,  name: 'Négociation Courtier',  desc: 'Frais de courtage réduits de 50 %.' },
   { id: 'stop',    cost: 4000,  name: 'Module Stop-Loss',      desc: 'Ferme une position dès que sa perte atteint votre seuil.' },
   { id: 'lev10',   cost: 7500,  name: 'Accès Levier x10',      desc: 'Débloque le levier x10. Gros coups, gros risques.' },
-  { id: 'analyst', cost: 15000, name: 'Analyste IA Junior',    desc: 'Scanner : sens probable des news, 4 s avant leur sortie (fiable à 85 %). Seuil de margin call abaissé de 15 à 10 %.' },
+  { id: 'analyst', cost: 15000, name: 'Analyste IA Junior',    desc: 'Scanner : sens probable des news 4 s avant leur sortie, fiable à 85 % ou plus. Appel de marge abaissé de 5 points.' },
 ];
 const LEVERAGES = [1, 2, 5, 10];
 const STOPS = [0, 5, 10, 20, 30, 50, 75];
@@ -415,17 +501,21 @@ let state;
 
 function newState() {
   const s = {
+    v: 2,                                    // version du format de sauvegarde
     tick: -CFG.candles * CFG.ticksPerCandle, // les ticks négatifs préremplissent le graphique
     speed: 1, paused: false, sound: true,
     balance: CFG.startCash,                  // cash total, marge comprise
     assets: {}, positions: [], nextId: 1,
     effects: [], news: [], pending: null,
     upgrades: {},
-    stats: { dayPnl: 0, trades: 0, wins: 0, best: null, worst: null },
+    rep: FIRM.startRep, aum: 0, office: 0, staff: [], nextStaff: 1,
+    nextInvestor: 12, rmReady: 0,
+    month: { fees: 0, team: 0, trades: 0, calls: 0 },
+    stats: { monthPnl: 0, trades: 0, wins: 0, best: null, worst: null },
     log: [],
     ui: { asset: 'TECH', chart: 'candles', size: '25', fixed: 1000, lev: 1, stop: 0, book: 'positions', desk: 'order' },
   };
-  for (const k of KEYS) s.assets[k] = { price: ASSETS[k].base, dayOpen: ASSETS[k].base, regime: 0, regimeLeft: 0, phase: Math.random() * Math.PI * 2, candles: [] };
+  for (const k of KEYS) s.assets[k] = { price: ASSETS[k].base, monthOpen: ASSETS[k].base, regime: 0, regimeLeft: 0, phase: Math.random() * Math.PI * 2, candles: [] };
   return s;
 }
 
@@ -433,8 +523,8 @@ function startNewGame(keepSound) {
   state = newState();
   if (keepSound !== undefined) state.sound = keepSound;
   while (state.tick < 0) stepPrices();
-  for (const k of KEYS) state.assets[k].dayOpen = state.assets[k].price;
-  scheduleNews(40);
+  for (const k of KEYS) state.assets[k].monthOpen = state.assets[k].price;
+  scheduleNews(15);
   addLog('info', `Ouverture du desk avec ${eur(CFG.startCash)}`);
 }
 
@@ -461,15 +551,14 @@ const F = {
 const eur = v => F.eur.format(v), eurS = v => F.eurS.format(v), pct = v => F.pct.format(v), num = v => F.num.format(v);
 const signClass = v => v > 0.004 ? 'up' : v < -0.004 ? 'down' : '';
 
-/** Tick → jour et heure de marché. */
-function clockOf(tick) {
-  const inDay = ((tick % CFG.ticksPerDay) + CFG.ticksPerDay) % CFG.ticksPerDay;
-  const m = 540 + Math.floor(inDay * CFG.minutesPerTick);
-  return { day: Math.floor(tick / CFG.ticksPerDay) + 1, time: String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0') };
+/** Tick → date du calendrier de jeu (12 mois de 30 jours). */
+function dateOf(tick) {
+  const T = CFG.ticksPerMonth, m = Math.floor(tick / T), inMonth = tick - m * T;
+  const name = MONTHS[((m % 12) + 12) % 12];
+  return { month: m, name, year: Math.floor(m / 12) + 1, label: `${Math.floor(inMonth / CFG.ticksPerDay) + 1} ${name}` };
 }
 function addLog(kind, text, amount = null) {
-  const c = clockOf(Math.max(0, state.tick));
-  state.log.unshift({ kind, text, amount, at: `J${c.day} ${c.time}` });
+  state.log.unshift({ kind, text, amount, at: dateOf(Math.max(0, state.tick)).label });
   state.log.length = Math.min(state.log.length, 80);
   dirty.log = true;
 }
@@ -481,18 +570,18 @@ function addLog(kind, text, amount = null) {
 /** Avance tous les cours d'un tick : dérive + bruit + rappel vers la moyenne + news. */
 function stepPrices() {
   state.tick++;
-  const market = gauss(), sq = Math.sqrt(CFG.dt);
+  const market = gauss();
   for (const k of KEYS) {
     const def = ASSETS[k], a = state.assets[k];
 
-    // Régime de tendance persistant, retiré au sort toutes les 15 à 50 s
+    // Régime de tendance persistant, retiré au sort tous les 30 à 80 ticks
     if (def.regime && --a.regimeLeft <= 0) {
       a.regime = def.regime * gauss();
-      a.regimeLeft = randInt(60, 200);
+      a.regimeLeft = randInt(30, 80);
     }
     // Ancre : prix de base, modulé par un cycle long pour la matière première
-    const anchor = Math.log(def.base) + def.cycle * Math.sin(state.tick * CFG.dt * 2 * Math.PI / 260 + a.phase);
-    let r = (a.regime + def.revert * (anchor - Math.log(a.price))) * CFG.dt;
+    const anchor = Math.log(def.base) + def.cycle * Math.sin(state.tick * 2 * Math.PI / 400 + a.phase);
+    let r = a.regime + def.revert * (anchor - Math.log(a.price));
 
     // News actives : choc initial, puis dérive jusqu'à la fin de l'effet
     let volMul = 1;
@@ -503,10 +592,10 @@ function stepPrices() {
       volMul = Math.max(volMul, e.vol);
     }
     const noise = def.beta * market + Math.sqrt(1 - def.beta ** 2) * gauss();
-    r += def.vol * volMul * sq * noise;
+    r += def.vol * volMul * noise;
 
     const prev = a.price;
-    a.price = clamp(prev * Math.exp(clamp(r, -0.08, 0.08)), def.base * 0.05, def.base * 20);
+    a.price = clamp(prev * Math.exp(clamp(r, -CFG.maxTickMove, CFG.maxTickMove)), def.base * 0.05, def.base * 20);
 
     // Agrégation en bougies
     const last = a.candles[a.candles.length - 1];
@@ -527,7 +616,7 @@ function scheduleNews(delay = randInt(CFG.newsMin, CFG.newsMax)) {
   const pool = NEWS.filter(n => !recent.includes(n.txt));
   const tpl = pool[randInt(0, pool.length - 1)];
   const flip = (tpl.rand ? Math.random() < 0.5 : Math.random() < CFG.newsFlip) ? -1 : 1;
-  const analystRight = Math.random() < CFG.analystAccuracy ? 1 : -1;
+  const analystRight = Math.random() < signalAccuracy() ? 1 : -1;
   const strength = rand(0.65, 1.3), fx = {}, hint = {};
   for (const k in tpl.fx) {
     fx[k] = tpl.fx[k] * flip * strength;
@@ -541,7 +630,7 @@ function stepNews() {
   const n = state.pending, dur = randInt(CFG.effectMin, CFG.effectMax);
   for (const k in n.fx) {
     const move = n.fx[k] * ASSETS[k].news;
-    state.effects.push({ asset: k, shock: move * 0.3, drift: move * 0.7 / dur, vol: n.vol, left: dur });
+    state.effects.push({ asset: k, shock: move * CFG.newsShock, drift: move * (1 - CFG.newsShock) / dur, vol: n.vol, left: dur });
     const c = state.assets[k].candles; c[c.length - 1].n = 1; // repère sur le graphique
   }
   state.news.unshift({ cat: n.cat, txt: n.txt, hint: n.hint, start: state.tick, dur });
@@ -553,29 +642,162 @@ function stepNews() {
 
 /** Un pas complet de simulation. */
 function step() {
-  const day = clockOf(state.tick).day;
   stepPrices();
   stepNews();
   checkStops();
   checkMargin();
+  stepFirm();
   checkBankrupt();
-  if (clockOf(state.tick).day !== day) endDay(day);
   dirty.live = true;
 }
 
-function endDay(day) {
-  const p = state.stats.dayPnl;
-  addLog('info', `Clôture du jour ${day} · equity ${eur(account().equity)}`, p);
-  toast(`Jour ${day} terminé. PnL réalisé : ${eurS(p)}`, p < 0 ? 'bad' : 'good');
-  state.stats.dayPnl = 0;
-  for (const k of KEYS) state.assets[k].dayOpen = state.assets[k].price;
+/* ============================================================
+   4 bis. SOCIÉTÉ : réputation, clients, équipe, bureaux
+   L'argent des clients (AUM) n'est jamais tradé ni mélangé au cash
+   du joueur : il rapporte seulement des frais de gestion.
+   ============================================================ */
+const office = () => OFFICES[state.office];
+const countRole = r => state.staff.reduce((n, e) => n + (e.role === r), 0);
+const payroll = () => state.staff.reduce((n, e) => n + ROLES[e.role].salary, 0);
+const fixedCosts = () => office().rent + payroll();
+const monthlyFees = () => state.aum * FIRM.feeMonthly;
+/** Fiabilité des signaux : 66 à 78 % avec des stagiaires seuls, 85 à 94 % avec l'analyste. */
+const signalAccuracy = () => state.upgrades.analyst ? CFG.analystAccuracy + 0.03 * countRole('quant') : 0.6 + 0.06 * countRole('quant');
+const hasSignals = () => !!state.upgrades.analyst || countRole('quant') > 0;
+
+function addRep(v) { state.rep = clamp(state.rep + v, 0, 100); }
+/** Réputation d'un trade : proportionnelle au résultat, donc les micro-trades ne rapportent rien. */
+function repFromTrade(net, equity) {
+  const p = net / Math.max(equity, CFG.minMargin) * 100;
+  addRep(p > 0 ? Math.min(FIRM.repWinMax, p * FIRM.repWin) * (1 - state.rep / 130) : -Math.min(FIRM.repLossMax, -p * FIRM.repLoss));
+}
+/** AUM que la réputation et le standing actuels peuvent attirer. */
+const aumTarget = () => office().aum * clamp((state.rep - 10) / 90, 0, 1) ** 1.5;
+
+function stepInvestors() {
+  if (state.tick < state.nextInvestor) return;
+  state.nextInvestor = state.tick + randInt(FIRM.investorMin, FIRM.investorMax);
+  const gap = aumTarget() - state.aum, who = INVESTORS[randInt(0, INVESTORS.length - 1)];
+  const round = v => Math.round(v / 100) * 100;
+  if (gap > 500) {
+    const v = Math.max(500, round(gap * rand(0.2, 0.45)));
+    const notable = v >= state.aum * 0.1; // les petits versements restent dans l'historique
+    state.aum += v;
+    addLog('client', `${who} confie ${eur0(v)} à votre fonds`);
+    if (notable) toast(`${who} dépose ${eur0(v)} dans votre fonds`, 'good');
+  } else if (-gap > state.aum * 0.1) {
+    const v = Math.min(state.aum, Math.max(500, round(-gap * rand(0.25, 0.5))));
+    state.aum -= v;
+    addLog('client', `${who} retire ${eur0(v)} : réputation en baisse`);
+    toast(`${who} retire ${eur0(v)} de votre fonds`, 'bad');
+  }
+}
+
+/** Résultat automatique des traders juniors. */
+function stepTeam() {
+  const stress = state.effects.length ? 1.4 : 1; // plus agité pendant les news
+  const shield = 1 - 0.12 * countRole('quant');
+  for (const e of state.staff) {
+    if (e.role !== 'trader') continue;
+    let v = (TRADER.mean + TRADER.sd * stress * clamp(gauss(), -2.5, 2.5)) * office().boost;
+    if (v < 0) v *= shield;
+    v = Math.round(v);
+    e.earned += v; state.month.team += v; state.balance += v;
+    floatAmount(e.id, v);
+  }
+  // Une perte de l'équipe ne crée jamais de dette quand rien n'est investi
+  if (!state.positions.length) state.balance = Math.max(0, state.balance);
+}
+
+function stepFirm() {
+  if (state.tick % FIRM.feeEvery === 0) {
+    const f = monthlyFees() * FIRM.feeEvery / CFG.ticksPerMonth;
+    state.balance += f; state.month.fees += f;
+  }
+  if (state.tick % FIRM.teamEvery === 0) stepTeam();
+  stepInvestors();
+  if (state.tick % CFG.ticksPerMonth === 0) endMonth();
+}
+
+/** Échéance mensuelle : loyer, salaires, bilan et réputation. */
+function endMonth() {
+  const m = state.month, trading = state.stats.monthPnl, due = fixedCosts(), a = account();
+  // Avec des positions ouvertes, on ne paie pas au point de provoquer l'appel de marge
+  const payable = Math.max(0, a.used ? a.equity - a.used * callLevel() * 2 : state.balance);
+  const paid = Math.min(due, payable), name = dateOf(state.tick - 1).name;
+  state.balance -= paid;
+  addLog('month', `Loyer ${eur0(office().rent)} et salaires ${eur0(payroll())} (${name})`, -paid);
+
+  if (paid < due - 0.01) {
+    addRep(-FIRM.repUnpaid);
+    const leaver = [...state.staff].sort((x, y) => ROLES[y.role].salary - ROLES[x.role].salary)[0];
+    if (leaver) state.staff = state.staff.filter(e => e !== leaver);
+    const msg = leaver ? `Échéance impayée : ${leaver.name} (${ROLES[leaver.role].name}) démissionne` : 'Loyer impayé : votre réputation en souffre';
+    addLog('margin', msg); toast(msg, 'margin', 7000); sound('warn');
+  }
+  if (!m.calls) addRep((m.trades && trading > 0 ? FIRM.repCleanMonth : 0) + countRole('risk'));
+
+  const net = trading + m.team + m.fees - paid;
+  addLog('month', `Bilan ${name} · trading ${eurS(trading)}, équipe ${eurS(m.team)}, frais ${eurS(m.fees)}`, net);
+  toast(`Bilan ${name} : ${eurS(net)}`, net < 0 ? 'bad' : 'good', 5000);
+  state.month = { fees: 0, team: 0, trades: 0, calls: 0 };
+  state.stats.monthPnl = 0;
+  for (const k of KEYS) state.assets[k].monthOpen = state.assets[k].price;
+  dirty.team = true;
+  save();
+}
+
+/** Raison qui empêche un recrutement ou un déménagement, vide si possible. */
+function hireBlock(role, free = account().free) {
+  const r = ROLES[role];
+  if (countRole(role) >= r.max) return 'Effectif maximum';
+  if (state.staff.length >= office().slots) return 'Bureau plein';
+  return free < r.cost + CFG.reserve ? `Nécessite ${eur0(r.cost + CFG.reserve)} de cash libre` : '';
+}
+function officeBlock(i, free = account().free) {
+  const o = OFFICES[i];
+  if (i !== state.office + 1) return 'Palier précédent requis';
+  if (state.rep < o.rep) return `Réputation ${o.rep} % requise`;
+  return free < o.cost + CFG.reserve ? `Nécessite ${eur0(o.cost + CFG.reserve)} de cash libre` : '';
+}
+
+function hire(role) {
+  const now = performance.now();
+  if (!ROLES[role] || now - lastOrderAt < CFG.clickGuard || hireBlock(role)) return;
+  lastOrderAt = now;
+  const used = state.staff.map(e => e.name), pool = FIRST_NAMES.filter(n => !used.includes(n));
+  const e = { id: state.nextStaff++, role, name: pool[randInt(0, pool.length - 1)], earned: 0 };
+  state.balance -= ROLES[role].cost;
+  state.staff.push(e);
+  addLog('upgrade', `Recrutement : ${e.name}, ${ROLES[role].name}`, -ROLES[role].cost);
+  toast(`${e.name} rejoint votre équipe`, 'good'); sound('win');
+  dirty.team = dirty.news = true;
+  afterTrade();
+}
+function fire(id) {
+  const e = state.staff.find(x => x.id === id);
+  if (!e) return;
+  state.staff = state.staff.filter(x => x !== e);
+  addLog('info', `Départ de ${e.name}, ${ROLES[e.role].name}`);
+  dirty.team = dirty.news = true;
+  afterTrade();
+}
+function moveOffice(i) {
+  if (!OFFICES[i] || officeBlock(i)) return;
+  state.balance -= OFFICES[i].cost;
+  state.office = i;
+  state.nextInvestor = Math.min(state.nextInvestor, state.tick + 5); // l'emménagement attire vite du monde
+  addLog('upgrade', `Emménagement : ${OFFICES[i].name}`, -OFFICES[i].cost);
+  toast(`Bienvenue dans vos nouveaux bureaux : ${OFFICES[i].name}`, 'good', 6000); sound('win');
+  dirty.team = true;
+  afterTrade();
 }
 
 /* ============================================================
    5. TRADING ET GESTION DU RISQUE
    ============================================================ */
 const feeRate = () => CFG.fee * (state.upgrades.broker ? 0.5 : 1);
-const callLevel = () => state.upgrades.analyst ? CFG.marginCallAnalyst : CFG.marginCall;
+const callLevel = () => Math.max(0.03, (state.upgrades.analyst ? CFG.marginCallAnalyst : CFG.marginCall) - 0.03 * countRole('risk'));
 const pnlOf = p => p.dir * (state.assets[p.asset].price - p.entry) * p.units;
 const pnlPct = p => p.margin > 0 ? pnlOf(p) / p.margin : 0;
 const label = p => `${ASSETS[p.asset].name} ${p.dir > 0 ? 'LONG' : 'SHORT'} x${p.lev}`;
@@ -626,25 +848,31 @@ function openPosition(dir) {
   afterTrade();
 }
 
-/** Ferme une position. Sans effet si l'identifiant n'existe plus (clics répétés). */
-function closePosition(id, reason = 'manual') {
+/** Ferme une position, ou une fraction. Sans effet si l'identifiant n'existe plus (clics répétés). */
+function closePosition(id, reason = 'manual', part = 1) {
   const i = state.positions.findIndex(p => p.id === id);
   if (i < 0) return null;
-  const p = state.positions[i], pnl = pnlOf(p);
+  const whole = state.positions[i];
+  // Clôture partielle : on détache la fraction vendue, le reste garde son prix d'entrée
+  const p = part < 1 ? { ...whole, units: whole.units * part, margin: whole.margin * part, fee: whole.fee * part } : whole;
+  const pnl = pnlOf(p), equityBefore = account().equity;
   const fee = p.units * state.assets[p.asset].price * feeRate();
   const net = pnl - fee - p.fee; // résultat net des deux commissions
-  state.positions.splice(i, 1);
+  if (part < 1) { whole.units -= p.units; whole.margin -= p.margin; whole.fee -= p.fee; }
+  else state.positions.splice(i, 1);
   state.balance += pnl - fee;
   // Protection contre le solde négatif, une fois toutes les positions soldées
   if (!state.positions.length) state.balance = Math.max(0, state.balance);
 
   const s = state.stats;
   s.trades++; if (net > 0) s.wins++;
-  s.dayPnl += net;
+  s.monthPnl += net;
+  if (reason === 'manual' || reason === 'stop') state.month.trades++;
+  if (reason !== 'margin') repFromTrade(net, equityBefore);
   s.best = s.best === null ? net : Math.max(s.best, net);
   s.worst = s.worst === null ? net : Math.min(s.worst, net);
 
-  const verb = { manual: 'Clôture', stop: 'Stop-loss', margin: 'Liquidation' }[reason];
+  const verb = { manual: 'Clôture', stop: 'Stop-loss', margin: 'Liquidation', risk: 'Réduction (Risk Manager)' }[reason];
   addLog(reason === 'margin' ? 'margin' : 'close', `${verb} ${label(p)} à ${num(state.assets[p.asset].price)}`, net);
   if (reason !== 'margin') {
     toast(`${verb} ${label(p)} : ${eurS(net)}`, net >= 0 ? 'good' : 'bad');
@@ -663,6 +891,11 @@ let warned = false;
 function checkMargin() {
   const a = account();
   if (!a.used) { warned = false; return; }
+  // Le Risk Manager réduit la voilure avant qu'il ne soit trop tard
+  if (a.level < FIRM.rmLevel && a.level >= callLevel() && countRole('risk') && state.tick >= state.rmReady) {
+    const worst = state.positions.filter(p => pnlOf(p) < 0).sort((x, y) => pnlOf(x) - pnlOf(y))[0];
+    if (worst) { state.rmReady = state.tick + FIRM.rmCooldown; closePosition(worst.id, 'risk', 0.5); return; }
+  }
   if (a.level < callLevel()) {
     // Liquidation des positions perdantes, puis de tout le reste si cela ne suffit pas
     let total = 0, count = 0;
@@ -670,6 +903,11 @@ function checkMargin() {
     liquidate(state.positions.filter(p => pnlOf(p) < 0));
     if (state.positions.length && account().level < callLevel()) liquidate([...state.positions]);
     addLog('margin', `MARGIN CALL : ${count} position${count > 1 ? 's' : ''} liquidée${count > 1 ? 's' : ''}`, total);
+    state.month.calls++;
+    addRep(-(countRole('risk') ? FIRM.repMarginCallRM : FIRM.repMarginCall));
+    const out = state.aum * FIRM.callOutflow;
+    state.aum -= out;
+    if (out >= 1) addLog('client', `Clients inquiets après le margin call : ${eur0(out)} retirés du fonds`);
     toast(`MARGIN CALL. Liquidation forcée : ${eurS(total)}`, 'margin', 7000);
     replay($('redAlert'), 'on');
     sound('margin');
@@ -681,16 +919,18 @@ function checkMargin() {
   } else if (a.level > 0.5) warned = false;
 }
 
-const isBankrupt = () => !state.positions.length && state.balance < CFG.bankruptBelow;
+/** Faillite : plus de cash, rien d'investi, et des clients qui ne couvrent pas les charges. */
+const isBankrupt = () => !state.positions.length && state.balance < CFG.bankruptBelow && monthlyFees() <= fixedCosts();
 function checkBankrupt() {
   if (!isBankrupt() || $('dlgOver').open) return;
   if ($('dlgReset').open) $('dlgReset').close();
   const s = state.stats;
-  $('overText').textContent = `Il reste ${eur(state.balance)} après ${s.trades} trade${s.trades > 1 ? 's' : ''} et ${clockOf(state.tick).day} jour(s) de marché. Le comité des risques ferme le desk.`;
+  $('overText').textContent = `Il reste ${eur(state.balance)} après ${s.trades} trade${s.trades > 1 ? 's' : ''} et ${dateOf(state.tick).month + 1} mois d'activité. Vous ne pouvez plus payer vos charges : la société ferme.`;
   $('dlgOver').showModal();
   save();
 }
 
+const eur0 = v => nf0.format(v);
 function buyUpgrade(id) {
   const u = UPGRADES.find(x => x.id === id);
   if (!u || state.upgrades[id] || account().free < u.cost + CFG.reserve) return;
@@ -717,22 +957,47 @@ function save() {
   catch { if (!saveFailed) { saveFailed = true; toast('Sauvegarde impossible dans ce navigateur', 'alert'); } }
 }
 
+/** Convertit une partie de la v1 (4 ticks/s, séances de 1020 ticks) : le jour N
+ *  devient le mois N. Cours, positions, cash, upgrades et records sont conservés. */
+function migrateV1(s) {
+  const map = t => Math.floor(t * CFG.ticksPerMonth / 1020);
+  s.tick = map(s.tick);
+  const last = Math.floor(s.tick / CFG.ticksPerCandle);
+  for (const k of KEYS) {
+    const a = s.assets[k], n = a.candles.length;
+    a.monthOpen = a.dayOpen;
+    a.candles.forEach((c, i) => { c.t = (last - (n - 1 - i)) * CFG.ticksPerCandle; });
+    a.regimeLeft = 0; // la tendance est retirée au sort avec les nouveaux réglages
+  }
+  for (const n of s.news || []) { n.start = map(n.start); n.dur = 1; }
+  s.stats = { ...s.stats, monthPnl: s.stats?.dayPnl || 0 };
+  s.nextInvestor = s.tick + 12;
+  s.effects = []; s.pending = null;
+  s.v = 2;
+}
+
 /** Recharge une partie en écartant toute donnée incohérente. */
 function load() {
   try {
     const s = JSON.parse(localStorage.getItem(SAVE_KEY));
     if (!s || !isNum(s.balance) || !isNum(s.tick) || s.tick < 0) return false;
+    if (s.v !== 2) migrateV1(s); // avant toute validation du format actuel
     const goodCandle = c => c && [c.t, c.o, c.h, c.l, c.c].every(isNum) && c.l > 0;
     for (const k of KEYS) {
       const a = s.assets[k];
-      if (![a.price, a.dayOpen, a.regime, a.regimeLeft, a.phase].every(isNum) || a.price <= 0 || a.dayOpen <= 0 || !a.candles.length || !a.candles.every(goodCandle)) return false;
+      if (![a.price, a.monthOpen, a.regime, a.regimeLeft, a.phase].every(isNum) || a.price <= 0 || a.monthOpen <= 0 || !a.candles.length || !a.candles.every(goodCandle)) return false;
     }
     const d = newState();
-    const out = { ...d, ...s, ui: { ...d.ui, ...s.ui }, stats: { ...d.stats, ...s.stats }, upgrades: { ...s.upgrades } };
+    const out = { ...d, ...s, ui: { ...d.ui, ...s.ui }, stats: { ...d.stats, ...s.stats }, upgrades: { ...s.upgrades }, month: { ...d.month, ...s.month } };
+    for (const k of ['rep', 'aum', 'nextInvestor', 'rmReady']) if (!isNum(out[k])) out[k] = d[k];
+    out.rep = clamp(out.rep, 0, 100); out.aum = Math.max(0, out.aum);
+    if (!OFFICES[out.office]) out.office = 0;
+    out.staff = (Array.isArray(s.staff) ? s.staff : []).filter(e => e && ROLES[e.role] && isNum(e.id) && isNum(e.earned));
+    out.nextStaff = Math.max(0, ...out.staff.map(e => e.id)) + 1;
     out.positions = (s.positions || []).filter(p => ASSETS[p.asset] && Math.abs(p.dir) === 1 && [p.id, p.lev, p.margin, p.units, p.entry, p.fee, p.stop].every(isNum) && p.margin > 0 && p.units > 0 && p.entry > 0);
     out.nextId = Math.max(0, ...out.positions.map(p => p.id)) + 1;
     for (const k of ['effects', 'news', 'log']) if (!Array.isArray(out[k])) out[k] = [];
-    if (![1, 2, 5].includes(out.speed)) out.speed = 1;
+    out.speed = 1; // on redémarre toujours au rythme normal
     if (!ASSETS[out.ui.asset]) out.ui.asset = 'TECH';
     if (!LEVERAGES.includes(out.ui.lev)) out.ui.lev = 1;
     state = out;
@@ -776,7 +1041,37 @@ function resizeCanvas() {
   cw = r.width; ch = r.height;
   canvas.width = Math.round(cw * dpr); canvas.height = Math.round(ch * dpr);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0); // on dessine ensuite en pixels CSS
-  dirty.live = true;
+  dirty.live = dirty.chart = true;
+}
+
+/** Échelle verticale visée : cours affichés et prix d'entrée proches. */
+function chartBounds() {
+  const a = state.assets[state.ui.asset];
+  let lo = Infinity, hi = -Infinity;
+  for (const c of a.candles.slice(-CFG.candles)) { lo = Math.min(lo, c.l); hi = Math.max(hi, c.h); }
+  const min = a.price * 0.004, span = Math.max(hi - lo, min); // jamais de division par zéro
+  for (const e of averageEntries(state.ui.asset)) if (e.price > lo - span * .6 && e.price < hi + span * .6) { lo = Math.min(lo, e.price); hi = Math.max(hi, e.price); }
+  const mid = (lo + hi) / 2, range = Math.max(hi - lo, min) * 1.1;
+  return { lo: mid - range / 2, hi: mid + range / 2 };
+}
+
+/* Lissage purement visuel : entre deux ticks, la dernière bougie et l'échelle
+   glissent vers leur vraie valeur. Trades et PnL utilisent toujours le vrai cours. */
+const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
+let shown = null;
+/** Avance le lissage de `sec` secondes ; renvoie true tant que l'image bouge. */
+function easeChart(sec) {
+  const k = state.ui.asset, a = state.assets[k], c = a.candles[a.candles.length - 1];
+  const goal = { p: a.price, h: c.h, l: c.l, ...chartBounds() };
+  if (!shown || shown.asset !== k || calm.matches) { shown = { asset: k, t: c.t, ...goal }; return false; }
+  if (shown.t !== c.t) { shown.t = c.t; shown.h = Math.max(c.o, shown.p); shown.l = Math.min(c.o, shown.p); }
+  const f = 1 - Math.exp(-sec * state.speed / (CFG.tickSeconds * 0.28)), eps = a.price * 1e-6;
+  let moving = false;
+  for (const x in goal) {
+    const d = goal[x] - shown[x];
+    if (Math.abs(d) < eps) shown[x] = goal[x]; else { shown[x] += d * f; moving = true; }
+  }
+  return moving;
 }
 
 /** Moyenne mobile simple des clôtures à l'indice i, null si l'historique est trop court. */
@@ -802,20 +1097,16 @@ function niceStep(range, count) {
 }
 
 function drawChart() {
-  if (cw < 50 || ch < 50) return;
+  if (cw < 50 || ch < 50 || !shown) return;
   const a = state.assets[state.ui.asset], all = a.candles, off = Math.max(0, all.length - CFG.candles), view = all.slice(off);
+  const live = view.length - 1, real = view[live];
+  view[live] = { ...real, c: shown.p, h: shown.h, l: shown.l }; // bougie en cours, lissée
   const R = 68, B = 22, T = 26, w = cw - R, h = ch - B - T;
   ctx.clearRect(0, 0, cw, ch);
   ctx.font = '12px ui-monospace, Consolas, monospace';
   ctx.textBaseline = 'middle'; ctx.lineWidth = 1;
 
-  let lo = Infinity, hi = -Infinity;
-  for (const c of view) { lo = Math.min(lo, c.l); hi = Math.max(hi, c.h); }
-  const span = Math.max(hi - lo, a.price * 0.004); // jamais de division par zéro
-  const entries = averageEntries(state.ui.asset);
-  for (const e of entries) if (e.price > lo - span * .6 && e.price < hi + span * .6) { lo = Math.min(lo, e.price); hi = Math.max(hi, e.price); }
-  const mid = (lo + hi) / 2, range = Math.max(hi - lo, a.price * 0.004) * 1.1;
-  lo = mid - range / 2; hi = mid + range / 2;
+  const { lo, hi } = shown, range = hi - lo, entries = averageEntries(state.ui.asset);
   const Y = p => T + (hi - p) / range * h;
   const slot = w / CFG.candles, X = i => (i + .5 + CFG.candles - view.length) * slot;
   const px = v => Math.round(v) + .5;
@@ -826,14 +1117,14 @@ function drawChart() {
   ctx.beginPath();
   for (let p = Math.ceil(lo / stepY) * stepY; p < hi; p += stepY) {
     const y = px(Y(p)); ctx.moveTo(0, y); ctx.lineTo(w, y);
-    if (Math.abs(y - Y(a.price)) > 15) ctx.fillText(fixed(p, dec), w + 7, y);
+    if (Math.abs(y - Y(shown.p)) > 15) ctx.fillText(fixed(p, dec), w + 7, y);
   }
   ctx.textAlign = 'center';
-  const every = w < 420 ? 30 : 15;
+  const every = CFG.ticksPerMonth * (w < 420 ? 2 : 1); // un repère par début de mois
   view.forEach((c, i) => {
-    if (Math.round(c.t / CFG.ticksPerCandle) % every) return;
+    if (c.t % every) return;
     const x = px(X(i)); ctx.moveTo(x, T); ctx.lineTo(x, T + h);
-    if (x > 22 && x < w - 22) ctx.fillText(clockOf(c.t).time, x, ch - 10);
+    if (x > 22 && x < w - 22) ctx.fillText(dateOf(c.t).name, x, ch - 10);
   });
   ctx.stroke();
   ctx.textAlign = 'left';
@@ -883,19 +1174,19 @@ function drawChart() {
   });
 
   // Prix actuel en pointillés, avec son étiquette
-  const y = px(Y(a.price));
+  const y = Y(shown.p); // sans arrondi, pour un glissement continu
   ctx.strokeStyle = COL.price; ctx.setLineDash([5, 4]); ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); ctx.setLineDash([]);
   ctx.fillStyle = COL.price; ctx.fillRect(w, y - 10, R, 20);
   ctx.fillStyle = '#04101f'; ctx.font = '700 12px ui-monospace, Consolas, monospace'; ctx.fillText(fixed(a.price), w + 6, y + .5);
 
   // Réticule et lecture OHLC
-  let c = view[view.length - 1];
+  let c = real;
   if (hoverX !== null && hoverX < w) {
     const i = Math.floor(hoverX / slot) - (CFG.candles - view.length);
-    if (view[i]) { c = view[i]; ctx.strokeStyle = COL.text; ctx.globalAlpha = .5; ctx.beginPath(); ctx.moveTo(px(X(i)), T); ctx.lineTo(px(X(i)), T + h); ctx.stroke(); ctx.globalAlpha = 1; }
+    if (view[i]) { c = i === live ? real : view[i]; ctx.strokeStyle = COL.text; ctx.globalAlpha = .5; ctx.beginPath(); ctx.moveTo(px(X(i)), T); ctx.lineTo(px(X(i)), T + h); ctx.stroke(); ctx.globalAlpha = 1; }
   }
   const f = v => fixed(v, cw < 480 && v > 1000 ? 0 : 2);
-  setText($('ohlc'), `${clockOf(c.t).time}  O ${f(c.o)}  H ${f(c.h)}  B ${f(c.l)}  C ${f(c.c)}`);
+  setText($('ohlc'), `${dateOf(c.t).label}  O ${f(c.o)}  H ${f(c.h)}  B ${f(c.l)}  C ${f(c.c)}`);
 }
 
 /* ============================================================
@@ -903,7 +1194,7 @@ function drawChart() {
    Les listes ne sont reconstruites que si leur structure change ;
    entre-temps, seules les valeurs sont mises à jour.
    ============================================================ */
-const dirty = { live: true, positions: true, news: true, log: true, upgrades: true, ui: true };
+const dirty = { live: true, positions: true, news: true, log: true, upgrades: true, ui: true, chart: true, team: true };
 
 function setText(el, t) { if (el.textContent !== t) el.textContent = t; }
 function setNum(el, text, cls = '') { setText(el, text); const c = 'num ' + cls; if (el.className !== c) el.className = c; }
@@ -920,7 +1211,7 @@ function press(group, value) { for (const b of $(group).querySelectorAll('button
 function toast(text, kind = '', ms = 3500) {
   const box = $('toasts'), t = h('div', { className: 'toast ' + kind, textContent: text });
   box.append(t);
-  while (box.children.length > 4) box.firstChild.remove();
+  while (box.children.length > (window.innerWidth <= 720 ? 2 : 4)) box.firstChild.remove();
   setTimeout(() => t.remove(), ms);
 }
 
@@ -933,7 +1224,10 @@ function buildStatic() {
     assetEls[k] = { b, price, chg, last: 0 };
     $('assets').append(b);
   }
-  for (const u of UPGRADES) $('upgrades').append(h('div', { className: 'upg', id: 'u-' + u.id }, h('b', { textContent: u.name }), h('p', { textContent: u.desc }), h('button', { data: { up: u.id } })));
+  const card = (id, name, desc, data) => h('div', { className: 'upg', id }, h('b', { textContent: name }), h('p', { textContent: desc }), h('button', { data }));
+  for (const u of UPGRADES) $('upgrades').append(card('u-' + u.id, u.name, u.desc, { up: u.id }));
+  for (const k in ROLES) $('roles').append(card('r-' + k, ROLES[k].name, `${ROLES[k].desc} Salaire : ${eur0(ROLES[k].salary)} par mois.`, { hire: k }));
+  OFFICES.forEach((o, i) => $('offices').append(card('o-' + i, o.name, `${o.slots} poste${o.slots > 1 ? 's' : ''}, jusqu'à ${eur0(o.aum)} de fonds. Loyer : ${eur0(o.rent)} par mois.${o.rep ? ` Réputation ${o.rep} % requise.` : ''}`, { office: i })));
 }
 
 function stopOptions(sel, value) {
@@ -947,7 +1241,7 @@ function renderUi() {
   press('assets', u.asset); press('chartType', u.chart); press('sizes', u.size); press('levs', u.lev);
   press('bookTabs', u.book); press('deskTabs', u.desk); press('speeds', state.speed);
   $('positions').hidden = u.book !== 'positions'; $('log').hidden = u.book !== 'log';
-  $('order').hidden = u.desk !== 'order'; $('upgrades').hidden = u.desk !== 'upgrades';
+  for (const t of ['order', 'team', 'office', 'upgrades']) $(t).hidden = u.desk !== t;
   $('fixed').hidden = u.size !== 'fixed';
   setText($('cName'), ASSETS[u.asset].name);
   setText($('pause'), state.paused ? 'Reprendre' : 'Pause'); $('pause').classList.toggle('on', state.paused);
@@ -956,12 +1250,11 @@ function renderUi() {
 
 function renderUpgrades() {
   const x10 = $('levs').querySelector('[data-v="10"]');
-  x10.disabled = !state.upgrades.lev10; x10.title = state.upgrades.lev10 ? '' : 'À débloquer dans Upgrades du desk';
+  x10.disabled = !state.upgrades.lev10; x10.title = state.upgrades.lev10 ? '' : 'À débloquer dans Upgrades';
   const s = $('stop');
   if (state.upgrades.stop) { s.disabled = false; stopOptions(s, state.ui.stop); }
   else { s.disabled = true; s.replaceChildren(h('option', { textContent: 'Module Stop-Loss requis' })); }
   $('trend').hidden = !state.upgrades.data;
-  setText($('upCount'), `${UPGRADES.filter(u => state.upgrades[u.id]).length}/${UPGRADES.length}`);
 }
 
 function hintBadges(hint) {
@@ -976,8 +1269,8 @@ function renderNews() {
   if (!state.news.length) { box.replaceChildren(h('p', { className: 'empty', textContent: 'La première dépêche arrive dans quelques secondes.' })); return; }
   box.replaceChildren(...state.news.map(n => h('div', { className: 'item' },
     h('p', { textContent: n.txt }),
-    h('div', { className: 'meta' }, h('span', { className: 'num', textContent: clockOf(n.start).time }), h('span', { textContent: n.cat }),
-      ...(state.upgrades.analyst ? hintBadges(n.hint) : [h('span', { textContent: Object.keys(n.hint).join(', ') })])))));
+    h('div', { className: 'meta' }, h('span', { className: 'num', textContent: dateOf(n.start).label }), h('span', { textContent: n.cat }),
+      ...(hasSignals() ? hintBadges(n.hint) : [h('span', { textContent: Object.keys(n.hint).join(', ') })])))));
 }
 
 function renderLog() {
@@ -1021,22 +1314,23 @@ function renderPositions() {
 
 /* --- Valeurs vivantes --- */
 function renderLive() {
-  const acc = account(), s = state.stats, c = clockOf(state.tick);
-  setText($('day'), 'Jour ' + c.day); setText($('time'), c.time);
+  const acc = account(), s = state.stats, c = dateOf(state.tick);
+  setText($('day'), 'An ' + c.year); setText($('time'), c.label);
 
-  setNum($('kEquity'), eur(acc.equity)); setNum($('kCash'), eur(acc.free));
-  setNum($('kDay'), eurS(s.dayPnl), signClass(s.dayPnl));
-  setNum($('kBest'), s.best === null ? '—' : eurS(s.best), signClass(s.best));
-  setNum($('kWorst'), s.worst === null ? '—' : eurS(s.worst), signClass(s.worst));
+  const big = v => Math.abs(v) >= 1e5 ? eur0(v) : eur(v), bigS = v => Math.abs(v) >= 1e4 ? (v > 0 ? '+' : '') + eur0(v) : eurS(v);
+  setNum($('kEquity'), big(acc.equity)); setNum($('kCash'), big(acc.free));
+  setNum($('kDay'), bigS(s.monthPnl), signClass(s.monthPnl));
+  setNum($('kBest'), s.best === null ? '—' : bigS(s.best), signClass(s.best));
+  setNum($('kWorst'), s.worst === null ? '—' : bigS(s.worst), signClass(s.worst));
   setNum($('kWin'), s.trades ? `${F.pct0.format(s.wins / s.trades)} (${s.wins}/${s.trades})` : '—');
 
   for (const k of KEYS) {
-    const a = state.assets[k], e = assetEls[k], ch = a.price / a.dayOpen - 1;
+    const a = state.assets[k], e = assetEls[k], ch = a.price / a.monthOpen - 1;
     if (e.last && a.price !== e.last) { e.price.classList.remove('flash-up', 'flash-down'); replay(e.price, a.price > e.last ? 'flash-up' : 'flash-down'); }
     e.last = a.price;
     setText(e.price, num(a.price)); setNum(e.chg, pct(ch), ch > 0 ? 'up' : ch < 0 ? 'down' : '');
   }
-  const cur = state.assets[state.ui.asset], cch = cur.price / cur.dayOpen - 1;
+  const cur = state.assets[state.ui.asset], cch = cur.price / cur.monthOpen - 1;
   setText($('cPrice'), num(cur.price)); setNum($('cChange'), pct(cch), cch > 0 ? 'up' : cch < 0 ? 'down' : '');
 
   for (const p of state.positions) {
@@ -1044,7 +1338,7 @@ function renderLive() {
     const v = pnlOf(p);
     setText(r.now, num(state.assets[p.asset].price)); setNum(r.pnl, `${eurS(v)} (${pct(pnlPct(p))})`, signClass(v));
   }
-  renderOrder(); renderRisk(acc); renderWire(); renderTrend();
+  renderFirm(acc); renderOrder(); renderRisk(acc); renderWire(); renderTrend();
 
   for (const u of UPGRADES) {
     const own = !!state.upgrades[u.id], b = $('u-' + u.id).querySelector('button'), can = !own && acc.free >= u.cost + CFG.reserve;
@@ -1055,6 +1349,75 @@ function renderLive() {
   }
 }
 const nf0 = nf({ style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
+
+/* --- Société --- */
+/** Dessine le bureau : un décor par palier, une personne par poste occupé. */
+function renderScene() {
+  const L = [
+    { seats: [[92, 104], [188, 104]], back: '<path fill="#1B2436" d="M0 0h264v88H0z"/><path fill="#0E1420" d="M20 16h44v38H20z"/><circle cx="50" cy="28" r="6" fill="#E5E9F0"/><path stroke="#334155" stroke-width="2" fill="none" d="M20 16h44v38H20zM42 16v38M20 35h44"/><path fill="#2A3650" d="M118 18h34v26h-34z"/><path stroke="#10B981" stroke-width="2" fill="none" d="M122 38l8-8 7 5 11-12"/><path fill="#24314A" d="M212 72h52v24h-52z"/><path fill="#7389AD" d="M212 66h52v10h-52z"/><path fill="#E5E9F0" d="M246 60h18v9h-18z"/>' },
+    { seats: [[34, 106], [84, 106], [134, 106], [184, 106], [234, 106]], back: '<path fill="#22304A" d="M0 0h264v88H0z"/><path fill="#3A5E8C" d="M12 12h240v52H12z"/><path fill="#27426A" d="M12 46h26V34h18v12h22V28h22v18h30V36h20v10h28V26h16v20h22V38h16v26H12z"/><path stroke="#22304A" stroke-width="3" d="M72 12v52M132 12v52M192 12v52"/><path stroke="#F59E0B" stroke-width="1.5" d="M60 0v8M204 0v8"/><path fill="#F59E0B" d="M52 14l4-7h8l4 7zM196 14l4-7h8l4 7z"/>' },
+    { seats: [[24, 80], [67, 80], [110, 80], [153, 80], [196, 80], [239, 80], [46, 110], [89, 110], [132, 110], [175, 110], [218, 110]], back: '<path fill="#0D1730" d="M0 0h264v88H0z"/><path fill="#1C2F57" d="M0 60V34h18V20h16v22h20V14h14v26h22V26h20v18h18V8h12v32h24V22h18v20h20V16h16v26h22V30h24v30z"/>' + Array.from({ length: 42 }, (_, i) => `<path fill="#F5C76B" opacity="${.35 + i % 3 * .25}" d="M${4 + i * 37 % 256} ${44 + i * 7 % 14}h2v2h-2z"/>`).join('') + '<path stroke="#334155" stroke-width="2" d="M66 0v60M132 0v60M198 0v60M0 60h264"/>' },
+  ][state.office];
+  const skin = ['#F2C9A1', '#C98F62', '#8A5A3C', '#E3B088'];
+  const crew = [{ id: 0, color: '#E5E9F0' }, ...state.staff.map(e => ({ id: e.id, color: ROLES[e.role].color }))];
+  $('scene').innerHTML = L.back + `<path fill="#161D2B" d="M0 ${state.office === 2 ? 60 : 88}h264v58H0z"/>` + L.seats.map(([x, y], i) => {
+    const p = crew[i];
+    return `<g transform="translate(${x} ${y})">` + (p ? `<g data-p="${p.id}"><path fill="${p.color}" d="M-13 0v-9q0-5 5-5h4q5 0 5 5v9z"/><circle cx="-6" cy="-19" r="4.6" fill="${skin[p.id % 4]}"/><path fill="${['#1a1a22', '#5B3A22', '#B5803A'][p.id % 3]}" d="M-10.8-19.500a4.800 4.800 0 0 1 9.600 0q-4.800-2.500-9.600 0z"/></g>` : '')
+      + `<path fill="#5C4A3A" d="M-17-3h34v3h-34z"/><path stroke="#5C4A3A" stroke-width="2" d="M-15 0v7M15 0v7"/><path fill="#0B0E14" stroke="#64748B" d="M3-15h12v9H3zM9-6v3"/>`
+      + (p ? `<path class="scr" style="animation-delay:-${p.id % 5 * .6}s" stroke="${p.id % 2 ? '#10B981' : '#3B82F6'}" fill="none" d="M5-9l3-2 2 1 3-3"/>` : '') + '</g>';
+  }).join('');
+  $('scene').setAttribute('aria-label', `${office().name}, ${state.staff.length} employé(s)`);
+}
+/** Montant qui s'envole au-dessus d'un trader junior. */
+function floatAmount(id, v) {
+  if (document.hidden || calm.matches) return;
+  const g = $('scene').querySelector(`[data-p="${id}"]`); if (!g) return;
+  const t = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+  t.textContent = (v > 0 ? '+' : '') + v; t.setAttribute('class', 'fl'); t.setAttribute('x', -6); t.setAttribute('y', -26);
+  t.setAttribute('text-anchor', 'middle'); t.setAttribute('fill', v < 0 ? '#FF8A8A' : '#34D399');
+  g.append(t); setTimeout(() => t.remove(), 1600);
+}
+
+const staffEls = new Map();
+function renderTeam() {
+  renderScene();
+  staffEls.clear();
+  $('roster').replaceChildren(...state.staff.map(e => {
+    const earned = h('span', { className: 'num' });
+    if (e.role === 'trader') staffEls.set(e.id, earned);
+    return h('div', { className: 'staff' }, h('span', { textContent: e.name }, h('small', { textContent: ROLES[e.role].name })), earned, h('button', { textContent: 'Licencier', data: { fire: e.id }, ariaLabel: `Licencier ${e.name}` }));
+  }));
+  setText($('tSlots'), `${state.staff.length} / ${office().slots}`);
+}
+
+function renderFirm(acc) {
+  const costs = fixedCosts(), fees = monthlyFees(), m = state.month, next = OFFICES[state.office + 1];
+  setText($('fRep'), F.pct0.format(state.rep / 100)); $('gRep').style.transform = `scaleX(${state.rep / 100})`;
+  $('gRep').style.backgroundColor = state.rep < 20 ? 'var(--down)' : state.rep < 40 ? 'var(--warn)' : 'var(--up)';
+  setText($('fAum'), eur0(state.aum)); setText($('fFees'), `+${eur0(fees)}/mois`); setText($('fCosts'), `-${eur0(costs)}/mois`);
+  $('gMonth').style.transform = `scaleX(${1 - (state.tick % CFG.ticksPerMonth) / CFG.ticksPerMonth})`; $('gMonth').style.backgroundColor = 'var(--active)';
+  setText($('goal'), next ? `Objectif : ${next.name} (${eur0(next.cost)}, réputation ${next.rep} %)` : 'Vous occupez le sommet de la place financière.');
+
+  const trade = state.stats.monthPnl, net = trade + m.team + m.fees - costs;
+  for (const [id, v] of [['lTrade', trade], ['lTeam', m.team], ['lFees', m.fees], ['lCosts', -costs], ['lNet', net]]) setNum($(id), eurS(v), signClass(v));
+  for (const e of state.staff) { const el = staffEls.get(e.id); if (el) setNum(el, eurS(e.earned), signClass(e.earned)); }
+
+  let canHire = false;
+  for (const k in ROLES) {
+    const why = hireBlock(k, acc.free), b = $('r-' + k).querySelector('button');
+    canHire ||= !why;
+    b.disabled = !!why; b.title = why; b.className = 'num' + (why ? '' : ' can');
+    setText(b, why && !why.startsWith('Néc') ? why.replace('Effectif maximum', 'Complet') : eur0(ROLES[k].cost));
+  }
+  OFFICES.forEach((o, i) => {
+    const own = i <= state.office, why = own ? '' : officeBlock(i, acc.free), b = $('o-' + i).querySelector('button');
+    $('o-' + i).classList.toggle('owned', own);
+    b.disabled = own || !!why; b.title = why; b.className = 'num' + (own || why ? '' : ' can');
+    setText(b, i === state.office ? 'Actuel' : own ? 'Quitté' : eur0(o.cost));
+  });
+  const tab = v => $('deskTabs').querySelector(`[data-v="${v}"]`);
+  tab('team').classList.toggle('dot', canHire); tab('office').classList.toggle('dot', !!next && !officeBlock(state.office + 1, acc.free));
+}
 
 function renderOrder() {
   const q = quote();
@@ -1089,6 +1452,7 @@ function renderWire() {
     wire.classList.toggle('alert', !!soon);
     setText($('wireKind'), soon ? 'Scanner' : n ? n.cat : 'Dépêches');
     if (soon) $('wireText').replaceChildren(`Dépêche ${p.cat} imminente. `, ...hintBadges(p.hint).flatMap(b => [b, ' ']));
+    else if (n && hasSignals()) $('wireText').replaceChildren(n.txt + ' ', ...hintBadges(n.hint).flatMap(b => [b, ' ']));
     else $('wireText').textContent = n ? n.txt : 'Marché ouvert. En attente de la première dépêche.';
     replay($('wireText'), 'slide');
   }
@@ -1103,7 +1467,7 @@ function renderTrend() {
   const c = state.assets[state.ui.asset].candles, i = c.length - 1, slow = sma(c, i, 20), fast = sma(c, i, 6);
   if (!slow || !fast) return;
   // Écart des moyennes, normalisé par la volatilité propre de l'actif
-  const v = clamp((fast / slow - 1) / (ASSETS[state.ui.asset].vol * 7), -1, 1), b = $('trendBar').style;
+  const v = clamp((fast / slow - 1) / (ASSETS[state.ui.asset].vol * 11), -1, 1), b = $('trendBar').style;
   b.setProperty('--w', Math.abs(v) * 50 + '%'); b.setProperty('--l', v < 0 ? 50 + v * 50 + '%' : '50%'); b.setProperty('--c', v < 0 ? COL.down : COL.up);
   setText($('trendText'), v > .25 ? 'haussière' : v < -.25 ? 'baissière' : 'neutre');
 }
@@ -1112,10 +1476,11 @@ function renderTrend() {
 function render() {
   if (dirty.ui) { dirty.ui = false; dirty.live = true; renderUi(); }
   if (dirty.upgrades) { dirty.upgrades = false; dirty.live = true; renderUpgrades(); }
+  if (dirty.team) { dirty.team = false; dirty.live = true; renderTeam(); }
   if (dirty.positions) { dirty.positions = false; renderPositions(); }
   if (dirty.news) { dirty.news = false; renderNews(); }
   if (dirty.log) { dirty.log = false; renderLog(); }
-  if (dirty.live) { dirty.live = false; renderLive(); drawChart(); }
+  if (dirty.live) { dirty.live = false; dirty.chart = true; renderLive(); }
 }
 
 /* ============================================================
@@ -1132,7 +1497,7 @@ function readFixed() { const v = $('fixed').valueAsNumber; state.ui.fixed = isNu
 function reset() {
   startNewGame(state.sound);
   for (const k of KEYS) assetEls[k].last = 0;
-  warned = false; wireId = ''; $('fixed').value = state.ui.fixed;
+  warned = false; wireId = ''; acc = 0; shown = null; $('fixed').value = state.ui.fixed;
   for (const k in dirty) dirty[k] = true;
   save();
 }
@@ -1158,6 +1523,15 @@ function bindEvents() {
   });
   $('upgrades').addEventListener('click', e => { const b = e.target.closest('[data-up]'); if (b) buyUpgrade(b.dataset.up); });
 
+  $('roles').addEventListener('click', e => { const b = e.target.closest('[data-hire]'); if (b) hire(b.dataset.hire); });
+  $('offices').addEventListener('click', e => { const b = e.target.closest('[data-office]'); if (b) moveOffice(Number(b.dataset.office)); });
+  $('roster').addEventListener('click', e => { // deux clics : le premier demande confirmation
+    const b = e.target.closest('[data-fire]'); if (!b) return;
+    if (b.dataset.sure) { fire(Number(b.dataset.fire)); return; }
+    b.dataset.sure = 1; b.textContent = 'Confirmer ?';
+    setTimeout(() => { delete b.dataset.sure; b.textContent = 'Licencier'; }, 3000);
+  });
+
   // La faillite ne peut pas être contournée avec Échap
   $('reset').onclick = () => $('dlgReset').showModal();
   $('resetNo').onclick = () => $('dlgReset').close();
@@ -1166,8 +1540,8 @@ function bindEvents() {
   $('dlgOver').addEventListener('close', () => { if (isBankrupt()) checkBankrupt(); });
   $('overYes').onclick = () => { reset(); $('dlgOver').close(); };
 
-  canvas.addEventListener('pointermove', e => { hoverX = e.offsetX; dirty.live = true; });
-  canvas.addEventListener('pointerleave', () => { hoverX = null; dirty.live = true; });
+  canvas.addEventListener('pointermove', e => { hoverX = e.offsetX; dirty.chart = true; });
+  canvas.addEventListener('pointerleave', () => { hoverX = null; dirty.chart = true; });
   document.addEventListener('pointerdown', unlockAudio); document.addEventListener('keydown', unlockAudio);
   // Après un clic souris, on rend le focus : Espace doit mettre en pause, pas répéter un ordre
   document.addEventListener('click', e => { if (e.detail > 0) e.target.closest?.('button')?.blur(); });
@@ -1193,9 +1567,10 @@ function frame(now) {
   lastFrame = now;
   if (!state.paused && !document.querySelector('dialog[open]')) {
     acc += real * state.speed;
-    while (acc >= CFG.dt) { acc -= CFG.dt; step(); if ($('dlgOver').open) { acc = 0; break; } }
+    while (acc >= CFG.tickSeconds) { acc -= CFG.tickSeconds; step(); if ($('dlgOver').open) { acc = 0; break; } }
   }
   if (dirty.ui || dirty.positions || now - lastRender > 90) { lastRender = now; render(); }
+  if (easeChart(real) || dirty.chart) { dirty.chart = false; drawChart(); }
   requestAnimationFrame(frame);
 }
 

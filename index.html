@@ -512,7 +512,7 @@ const CFG = {
   candles: 100,
   ticksPerDay: 2,
   ticksPerMonth: 60,     // un mois de 30 jours = 60 s à x1
-  fee: 0.001,
+  fee: 0.0005,
   marginCall: 0.15,      // seuil equity / marge utilisée
   marginCallAnalyst: 0.10,
   minMargin: 10,
@@ -525,7 +525,7 @@ const CFG = {
   newsShock: 0.15,       // part du mouvement immédiate, le reste s'étale sur l'effet
   maxTickMove: 0.012,    // garde-fou : jamais plus de 1,2 % en un tick
   previewTicks: 4,       // préavis de l'analyste : 4 s
-  newsFlip: 0.18,        // le marché prend parfois la news à contre-pied
+  newsFlip: 0.10,        // le marché prend parfois la news à contre-pied
   analystAccuracy: 0.85,
   saveEvery: 5000,
 };
@@ -543,31 +543,32 @@ const KEYS = Object.keys(ASSETS);
 
 /* --- Gestion de la société --- */
 const FIRM = {
-  startRep: 20,
-  feeMonthly: 0.01,      // frais de gestion : 1 % de l'AUM par mois
+  startRep: 30,
+  rescue: 5000,          // renflouement unique en cas de première faillite
+  feeMonthly: 0.015,     // frais de gestion : 1,5 % de l'AUM par mois
   feeEvery: 10,          // versés tous les 10 ticks
   teamEvery: 5,          // les traders juniors soldent leur book tous les 5 ticks
   investorMin: 14, investorMax: 24,
   repWin: 0.8, repWinMax: 2.5,     // points par % d'equity gagné, plafonnés par trade
-  repLoss: 0.5, repLossMax: 2,
+  repLoss: 0.3, repLossMax: 2,
   repCleanMonth: 2,      // mois de trading gagnant et sans margin call
-  repMarginCall: 15, repMarginCallRM: 9,
+  repMarginCall: 10, repMarginCallRM: 6,
   callOutflow: 0.25,     // part de l'AUM retirée après un margin call
   repUnpaid: 10,
   rmLevel: 0.30, rmCooldown: 15,   // le Risk Manager coupe la moitié de la pire position
 };
 /* aum : fonds maximum que ce standing peut attirer · boost : gains des traders juniors */
 const OFFICES = [
-  { name: "Chambre d'étudiant", cost: 0,     rep: 0,  rent: 200,   slots: 1,  aum: 60e3,  boost: 1 },
-  { name: 'Coworking',          cost: 6000,  rep: 40, rent: 900,   slots: 4,  aum: 500e3, boost: 1.4 },
-  { name: 'Tour financière',    cost: 75000, rep: 70, rent: 12000, slots: 10, aum: 6e6,   boost: 2.5 },
+  { name: "Chambre d'étudiant", cost: 0,     rep: 0,  rent: 100,   slots: 1,  aum: 60e3,  boost: 1 },
+  { name: 'Coworking',          cost: 4000,  rep: 35, rent: 600,   slots: 4,  aum: 500e3, boost: 1.4 },
+  { name: 'Tour financière',    cost: 50000, rep: 60, rent: 9000,  slots: 10, aum: 6e6,   boost: 2.5 },
 ];
 const ROLES = {
   quant:  { name: 'Stagiaire Quant', color: '#7DB0FF', cost: 300,  salary: 150, max: 3, desc: 'Signal probable sur chaque news à sa sortie, plus fiable à chaque recrue. Réduit de 12 % les pertes des traders juniors.' },
   trader: { name: 'Trader Junior',   color: '#10B981', cost: 1200, salary: 350, max: 6, desc: 'Trade seul : petits gains ou pertes toutes les 5 s. Plus rentable dans de meilleurs bureaux.' },
   risk:   { name: 'Risk Manager',    color: '#F59E0B', cost: 2000, salary: 500, max: 2, desc: 'Appel de marge abaissé de 3 points, coupe la moitié de la pire position si la marge se tend. +1 réputation par mois.' },
 };
-const TRADER = { mean: 40, sd: 85 }; // par trader, toutes les 5 s
+const TRADER = { mean: 50, sd: 80 }; // par trader, toutes les 5 s
 const FIRST_NAMES = ['Inès', 'Hugo', 'Maya', 'Léon', 'Sofia', 'Noé', 'Awa', 'Tom', 'Lina', 'Karim', 'Jade', 'Émile', 'Nora', 'Sacha', 'Yuki', 'Paul'];
 const INVESTORS = ['Un family office', 'Une caisse de retraite', 'Un entrepreneur', 'Une mutuelle régionale', "Un club d'investisseurs", 'Une fondation', 'Un ancien camarade de promo', 'Un fonds de fonds'];
 const MONTHS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
@@ -622,7 +623,7 @@ function newState() {
     effects: [], news: [], pending: null,
     upgrades: {},
     rep: FIRM.startRep, aum: 0, office: 0, staff: [], nextStaff: 1,
-    nextInvestor: 12, rmReady: 0,
+    nextInvestor: 12, rmReady: 0, rescued: false,
     month: { fees: 0, team: 0, trades: 0, calls: 0 },
     stats: { monthPnl: 0, trades: 0, wins: 0, best: null, worst: null },
     log: [],
@@ -1036,6 +1037,14 @@ function checkMargin() {
 const isBankrupt = () => !state.positions.length && state.balance < CFG.bankruptBelow && monthlyFees() <= fixedCosts();
 function checkBankrupt() {
   if (!isBankrupt() || $('dlgOver').open) return;
+  if (!state.rescued) { // une seconde chance par partie
+    state.rescued = true;
+    state.balance += FIRM.rescue;
+    addLog('client', 'Un proche renfloue votre société', FIRM.rescue);
+    toast(`Un proche vous renfloue de ${eur0(FIRM.rescue)}. C'est votre seule seconde chance.`, 'alert', 8000);
+    afterTrade();
+    return;
+  }
   if ($('dlgReset').open) $('dlgReset').close();
   const s = state.stats;
   $('overText').textContent = `Il reste ${eur(state.balance)} après ${s.trades} trade${s.trades > 1 ? 's' : ''} et ${dateOf(state.tick).month + 1} mois d'activité. Vous ne pouvez plus payer vos charges : la société ferme.`;
